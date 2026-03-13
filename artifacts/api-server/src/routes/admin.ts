@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import crypto from "crypto";
 import { db, settingsTable, adminSessionsTable } from "@workspace/db";
-import { eq, gt } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { encrypt, decrypt } from "../lib/crypto";
 
 const router: IRouter = Router();
