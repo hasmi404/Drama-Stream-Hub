@@ -40,7 +40,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <Play className="w-5 h-5 text-white fill-white ml-0.5" />
               </div>
               <span className="font-display font-bold text-2xl tracking-tight text-white">
-                Drama<span className="text-primary">Box</span>
+                Drama<span className="text-primary">Lordz</span>
               </span>
             </Link>
 
@@ -116,11 +116,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center justify-center gap-2 mb-6 opacity-50">
             <Play className="w-6 h-6 fill-current" />
             <span className="font-display font-bold text-xl tracking-tight">
-              DramaBox
+              DramaLordz
             </span>
           </div>
           <p className="text-sm text-white/40">
-            &copy; {new Date().getFullYear()} DramaBox Clone. Powered by SDrama API.
+            &copy; {new Date().getFullYear()} DramaLordz. Powered by SDrama API.
           </p>
         </div>
       </footer>
