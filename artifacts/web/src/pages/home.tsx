@@ -9,6 +9,25 @@ import { motion } from "framer-motion";
 // Providers that are NOT short dramas (movies, anime, series)
 const NON_DRAMA_PROVIDERS = new Set(["moviebox-movies", "moviebox-series", "iqiyi"]);
 
+// Preferred display order — matches the API's curated provider ranking
+const PROVIDER_ORDER = [
+  "melolo", "goodshort", "netshort", "shotshort", "reelshort",
+  "dramabox", "shortmax", "dramanow", "dramawave", "fundrama",
+  "meloshort", "bilitv", "rapidtv", "dotdrama", "flextv",
+  "dramanova", "vigloo", "sodareels", "dramabite",
+];
+
+function sortProviders<T extends { slug: string }>(providers: T[]): T[] {
+  return [...providers].sort((a, b) => {
+    const ai = PROVIDER_ORDER.indexOf(a.slug);
+    const bi = PROVIDER_ORDER.indexOf(b.slug);
+    if (ai === -1 && bi === -1) return 0;
+    if (ai === -1) return 1;
+    if (bi === -1) return -1;
+    return ai - bi;
+  });
+}
+
 function ProviderCard({ name, slug, dramaCount }: { name: string; slug: string; dramaCount?: number }) {
   return (
     <Link href={`/browse?provider=${slug}`}>
@@ -38,9 +57,11 @@ export function Home() {
 
   const { data: providersData, isLoading: isLoadingProviders } = useGetProviders();
 
-  const dramaProviders = (providersData?.data || []).filter(
-    (p): p is typeof p & { slug: string; name: string } =>
-      !!p.slug && !!p.name && !NON_DRAMA_PROVIDERS.has(p.slug)
+  const dramaProviders = sortProviders(
+    (providersData?.data || []).filter(
+      (p): p is typeof p & { slug: string; name: string } =>
+        !!p.slug && !!p.name && !NON_DRAMA_PROVIDERS.has(p.slug)
+    )
   );
 
   const heroDrama = trendingData?.data?.[0];
