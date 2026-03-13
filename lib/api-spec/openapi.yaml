@@ -218,6 +218,10 @@ paths:
           in: query
           schema:
             type: string
+        - name: tag
+          in: query
+          schema:
+            type: string
         - name: per_page
           in: query
           schema:

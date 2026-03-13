@@ -65,11 +65,12 @@ router.get("/sdrama/dramas/:id", async (req: Request, res: Response) => {
 });
 
 router.get("/sdrama/search", async (req: Request, res: Response) => {
-  const { q, provider, language, per_page, page } = req.query;
+  const { q, provider, language, tag, per_page, page } = req.query;
   const result = await sdramaFetch("/api/search", {
     q: q as string,
     provider: provider as string,
     language: language as string,
+    tag: tag as string,
     per_page: per_page as string,
     page: page as string,
   });

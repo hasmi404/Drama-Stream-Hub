@@ -6,7 +6,8 @@ import {
   useAdminLogin, 
   useAdminLogout, 
   useGetAdminSettings, 
-  useUpdateAdminSettings 
+  useUpdateAdminSettings,
+  getGetAdminSettingsQueryKey
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -18,7 +19,7 @@ export function Admin() {
   
   const { data: session, isLoading: sessionLoading } = useCheckAdminSession();
   const { data: settings, isLoading: settingsLoading } = useGetAdminSettings({
-    query: { enabled: !!session?.authenticated }
+    query: { enabled: !!session?.authenticated, queryKey: getGetAdminSettingsQueryKey() }
   });
 
   const loginMutation = useAdminLogin();

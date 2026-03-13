@@ -293,6 +293,7 @@ export const SearchDramasQueryParams = zod.object({
   q: zod.coerce.string(),
   provider: zod.coerce.string().optional(),
   language: zod.coerce.string().optional(),
+  tag: zod.coerce.string().optional(),
   per_page: zod.coerce.number().default(searchDramasQueryPerPageDefault),
   page: zod.coerce.number().default(searchDramasQueryPageDefault),
 });

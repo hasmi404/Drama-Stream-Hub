@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Layout } from "@/components/layout";
 import { DramaCard, DramaCardSkeleton } from "@/components/drama-card";
-import { useSearchDramas, useGetProviders } from "@workspace/api-client-react";
+import { useSearchDramas, useGetProviders, useGetTags, getSearchDramasQueryKey } from "@workspace/api-client-react";
 import { Input, Button } from "@/components/ui-elements";
 import { Search as SearchIcon, Loader2, Filter, X } from "lucide-react";
 
@@ -31,12 +31,14 @@ export function Search() {
   const [query, setQuery] = useState("");
   const [provider, setProvider] = useState("");
   const [language, setLanguage] = useState("");
+  const [tag, setTag] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const debouncedQuery = useDebounce(query, 500);
 
   const { data: providersData } = useGetProviders();
+  const { data: tagsData } = useGetTags({ per_page: 100 });
 
-  const hasFilters = !!provider || !!language;
+  const hasFilters = !!provider || !!language || !!tag;
   const canSearch = debouncedQuery.length > 1;
 
   const { data, isLoading } = useSearchDramas(
@@ -45,13 +47,15 @@ export function Search() {
       per_page: 24,
       provider: provider || undefined,
       language: language || undefined,
+      tag: tag || undefined,
     },
-    { query: { enabled: canSearch } }
+    { query: { enabled: canSearch, queryKey: getSearchDramasQueryKey({ q: debouncedQuery, per_page: 24, provider: provider || undefined, language: language || undefined, tag: tag || undefined }) } }
   );
 
   const clearFilters = () => {
     setProvider("");
     setLanguage("");
+    setTag("");
   };
 
   return (
@@ -97,7 +101,7 @@ export function Search() {
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs text-white/50 mb-1.5 ml-1">Provider</label>
                   <select
@@ -109,6 +113,21 @@ export function Search() {
                     {providersData?.data?.map(p => (
                       <option key={p.slug} value={p.slug} className="bg-background text-foreground">
                         {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-white/50 mb-1.5 ml-1">Genre / Tag</label>
+                  <select
+                    value={tag}
+                    onChange={(e) => setTag(e.target.value)}
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white/80 focus:ring-1 focus:ring-primary/50 focus:border-primary/30 cursor-pointer"
+                  >
+                    <option value="" className="bg-background text-foreground">All Genres</option>
+                    {tagsData?.data?.map(t => (
+                      <option key={t.slug} value={t.slug} className="bg-background text-foreground">
+                        {t.name}
                       </option>
                     ))}
                   </select>
@@ -139,6 +158,12 @@ export function Search() {
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm border border-primary/20">
                 {providersData?.data?.find(p => p.slug === provider)?.name || provider}
                 <button onClick={() => setProvider("")}><X className="w-3 h-3" /></button>
+              </span>
+            )}
+            {tag && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm border border-primary/20">
+                {tagsData?.data?.find(t => t.slug === tag)?.name || tag}
+                <button onClick={() => setTag("")}><X className="w-3 h-3" /></button>
               </span>
             )}
             {language && (

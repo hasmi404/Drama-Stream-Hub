@@ -159,6 +159,7 @@ export type SearchDramasParams = {
   q: string;
   provider?: string;
   language?: string;
+  tag?: string;
   per_page?: number;
   page?: number;
 };

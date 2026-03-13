@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { useRoute, Link, useLocation } from "wouter";
-import { useGetDramaDetail } from "@workspace/api-client-react";
+import { useGetDramaDetail, getGetDramaDetailQueryKey } from "@workspace/api-client-react";
 import { usePlayer } from "@/hooks/use-player";
 import { Button } from "@/components/ui-elements";
 import { ArrowLeft, SkipBack, SkipForward, Play, Pause, Maximize, AlertCircle } from "lucide-react";
@@ -12,7 +12,7 @@ export function Watch() {
   const epNumber = params?.ep ? parseInt(params.ep, 10) : 0;
 
   const [, navigate] = useLocation();
-  const { data, isLoading } = useGetDramaDetail(dramaId, { query: { enabled: !!dramaId } });
+  const { data, isLoading } = useGetDramaDetail(dramaId, { query: { enabled: !!dramaId, queryKey: getGetDramaDetailQueryKey(dramaId) } });
   
   const episodes = data?.data?.episodes || [];
   const currentEp = episodes.find(e => e.episode_number === epNumber);

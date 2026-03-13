@@ -1,6 +1,6 @@
 import { useRoute, Link } from "wouter";
 import { Layout } from "@/components/layout";
-import { useGetDramaDetail } from "@workspace/api-client-react";
+import { useGetDramaDetail, getGetDramaDetailQueryKey } from "@workspace/api-client-react";
 import { Button, Badge } from "@/components/ui-elements";
 import { Play, Calendar, Globe, MonitorPlay, ArrowLeft } from "lucide-react";
 import { format } from "date-fns";
@@ -10,7 +10,7 @@ export function DramaDetail() {
   const id = params?.id ? parseInt(params.id, 10) : 0;
   
   const { data, isLoading, error } = useGetDramaDetail(id, {
-    query: { enabled: !!id }
+    query: { enabled: !!id, queryKey: getGetDramaDetailQueryKey(id) }
   });
 
   if (isLoading) {
