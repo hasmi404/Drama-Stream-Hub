@@ -136,7 +136,7 @@ export function Watch() {
 
           <div className="flex-1">
             <h1 className="text-2xl font-display font-bold mb-1">
-              {currentEp.title || `Episode ${epNumber}`}
+              {currentEp.episode_name || `Episode ${epNumber}`}
             </h1>
             <p className="text-sm text-white/50">{data?.data?.drama?.title}</p>
           </div>

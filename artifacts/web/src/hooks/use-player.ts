@@ -13,30 +13,48 @@ export function usePlayer(url: string | undefined) {
     if (!video || !url) return;
 
     let hls: Hls | null = null;
+    let destroyed = false;
     setError(null);
+    setIsPlaying(false);
 
     const handlePlay = () => setIsPlaying(true);
     const handlePause = () => setIsPlaying(false);
+    const handleEnded = () => setIsPlaying(false);
     const handleTimeUpdate = () => setProgress(video.currentTime);
     const handleLoadedMetadata = () => setDuration(video.duration);
     const handleError = () => {
-      setError("Failed to load video stream.");
+      if (!destroyed) setError("Failed to load video stream.");
     };
 
     video.addEventListener("play", handlePlay);
     video.addEventListener("pause", handlePause);
+    video.addEventListener("ended", handleEnded);
     video.addEventListener("timeupdate", handleTimeUpdate);
     video.addEventListener("loadedmetadata", handleLoadedMetadata);
     video.addEventListener("error", handleError);
 
+    // Safe play — swallows AbortError that fires on navigation / cleanup
+    const safePlay = () => {
+      if (destroyed) return;
+      const p = video.play();
+      if (p !== undefined) {
+        p.catch((err: Error) => {
+          if (err.name !== "AbortError" && !destroyed) {
+            setError("Playback failed. Tap play to try again.");
+          }
+        });
+      }
+    };
+
     if (url.includes(".m3u8") && Hls.isSupported()) {
-      hls = new Hls({
-        maxMaxBufferLength: 30, // Keep buffer small to save bandwidth
-      });
+      hls = new Hls({ maxMaxBufferLength: 30 });
       hls.loadSource(url);
       hls.attachMedia(video);
-      hls.on(Hls.Events.ERROR, (event, data) => {
-        if (data.fatal) {
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        if (!destroyed) safePlay();
+      });
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (data.fatal && !destroyed) {
           switch (data.type) {
             case Hls.ErrorTypes.NETWORK_ERROR:
               hls?.startLoad();
@@ -54,27 +72,47 @@ export function usePlayer(url: string | undefined) {
     } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
       // Native HLS support (Safari)
       video.src = url;
+      video.load();
+      safePlay();
     } else {
-      // Fallback to standard video
       video.src = url;
+      video.load();
+      safePlay();
     }
 
     return () => {
+      destroyed = true;
       video.removeEventListener("play", handlePlay);
       video.removeEventListener("pause", handlePause);
+      video.removeEventListener("ended", handleEnded);
       video.removeEventListener("timeupdate", handleTimeUpdate);
       video.removeEventListener("loadedmetadata", handleLoadedMetadata);
       video.removeEventListener("error", handleError);
+      // Pause before teardown to cancel any in-flight play() promise
+      try { video.pause(); } catch { /* ignore */ }
+      video.removeAttribute("src");
+      video.load();
       if (hls) {
         hls.destroy();
+        hls = null;
       }
     };
   }, [url]);
 
   const togglePlay = () => {
-    if (videoRef.current) {
-      if (isPlaying) videoRef.current.pause();
-      else videoRef.current.play();
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused || video.ended) {
+      const p = video.play();
+      if (p !== undefined) {
+        p.catch((err: Error) => {
+          if (err.name !== "AbortError") {
+            setError("Playback failed. Tap play to try again.");
+          }
+        });
+      }
+    } else {
+      video.pause();
     }
   };
 
@@ -84,13 +122,5 @@ export function usePlayer(url: string | undefined) {
     }
   };
 
-  return {
-    videoRef,
-    isPlaying,
-    progress,
-    duration,
-    error,
-    togglePlay,
-    seek
-  };
+  return { videoRef, isPlaying, progress, duration, error, togglePlay, seek };
 }
