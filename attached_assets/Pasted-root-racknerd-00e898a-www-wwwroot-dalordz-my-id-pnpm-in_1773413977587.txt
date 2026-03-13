@@ -1,0 +1,59 @@
+root@racknerd-00e898a:/www/wwwroot/dalordz.my.id# pnpm install
+Scope: all 9 workspace projects
+Lockfile is up to date, resolution step is skipped
+Packages: +459
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 459, reused 459, downloaded 0, added 459, done
+
+devDependencies:
++ prettier 3.8.1
++ typescript 5.9.3
+
+. preinstall$ sh -c 'rm -f package-lock.json yarn.lock; case "$npm_config_user_agent" in pnpm/*) ;; *) echo "Use pnpm instead…
+└─ Done in 56ms
+Done in 8.8s using pnpm v10.32.1
+root@racknerd-00e898a:/www/wwwroot/dalordz.my.id# pnpm run build:prod
+
+> workspace@0.0.0 build:prod /www/wwwroot/dalordz.my.id
+> pnpm run typecheck && pnpm --filter @workspace/web --filter @workspace/api-server --if-present run build
+
+
+> workspace@0.0.0 typecheck /www/wwwroot/dalordz.my.id
+> pnpm run typecheck:libs && pnpm -r --filter "./artifacts/**" --filter "./scripts" --if-present run typecheck
+
+
+> workspace@0.0.0 typecheck:libs /www/wwwroot/dalordz.my.id
+> tsc --build
+
+Scope: 4 of 9 workspace projects
+artifacts/api-server typecheck$ tsc -p tsconfig.json --noEmit
+└─ Done in 10.6s
+artifacts/mockup-sandbox typecheck$ tsc -p tsconfig.json --noEmit
+└─ Done in 23s
+artifacts/web typecheck$ tsc -p tsconfig.json --noEmit
+└─ Done in 25.8s
+scripts typecheck$ tsc -p tsconfig.json --noEmit
+└─ Done in 3.7s
+Scope: 2 of 9 workspace projects
+artifacts/web build$ vite build --config vite.config.ts
+│ failed to load config from /www/wwwroot/dalordz.my.id/artifacts/web/vite.config.ts
+│ error during build:
+│ Error: BASE_PATH environment variable is required but was not provided.
+│     at file:///www/wwwroot/dalordz.my.id/artifacts/web/node_modules/.vite-temp/vite.config.ts.timestamp-1773413962464-6b2ec…
+│     at ModuleJob.run (node:internal/modules/esm/module_job:430:25)
+│     at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:661:26)
+│     at async loadConfigFromBundledFile (file:///www/wwwroot/dalordz.my.id/node_modules/.pnpm/vite@7.3.1_@types+node@25.3.5_…
+│     at async bundleAndLoadConfigFile (file:///www/wwwroot/dalordz.my.id/node_modules/.pnpm/vite@7.3.1_@types+node@25.3.5_ji…
+│     at async loadConfigFromFile (file:///www/wwwroot/dalordz.my.id/node_modules/.pnpm/vite@7.3.1_@types+node@25.3.5_jiti@2.…
+│     at async resolveConfig (file:///www/wwwroot/dalordz.my.id/node_modules/.pnpm/vite@7.3.1_@types+node@25.3.5_jiti@2.6.1_l…
+│     at async createBuilder (file:///www/wwwroot/dalordz.my.id/node_modules/.pnpm/vite@7.3.1_@types+node@25.3.5_jiti@2.6.1_l…
+│     at async CAC.<anonymous> (file:///www/wwwroot/dalordz.my.id/node_modules/.pnpm/vite@7.3.1_@types+node@25.3.5_jiti@2.6.1…
+└─ Failed in 885ms at /www/wwwroot/dalordz.my.id/artifacts/web
+artifacts/api-server build$ tsx ./build.ts
+│ building server...
+└─ Running...
+/www/wwwroot/dalordz.my.id/artifacts/web:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @workspace/web@0.0.0 build: `vite build --config vite.config.ts`
+Exit status 1
+ ELIFECYCLE  Command failed with exit code 1.
+root@racknerd-00e898a:/www/wwwroot/dalordz.my.id# 
