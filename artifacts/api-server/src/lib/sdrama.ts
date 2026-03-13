@@ -1,32 +1,19 @@
-import { db, settingsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
-import { decrypt } from "./crypto";
+import { getNextApiKey } from "./key-rotator";
 
 const SDRAMA_BASE = "https://api-short.stor.co.id";
-
-export async function getSdramaApiKey(): Promise<string | null> {
-  const result = await db
-    .select()
-    .from(settingsTable)
-    .where(eq(settingsTable.key, "sdrama_api_key"))
-    .limit(1);
-
-  if (result.length === 0 || !result[0].value) return null;
-
-  try {
-    return decrypt(result[0].value);
-  } catch {
-    return null;
-  }
-}
 
 export async function sdramaFetch(
   path: string,
   queryParams?: Record<string, string | undefined>
 ): Promise<{ status: number; data: unknown }> {
-  const apiKey = await getSdramaApiKey();
+  const apiKey = await getNextApiKey();
   if (!apiKey) {
-    return { status: 503, data: { error: "API key not configured. Please set it in admin panel." } };
+    return {
+      status: 503,
+      data: {
+        error: "No active API keys available. Please add at least one API key in the admin panel.",
+      },
+    };
   }
 
   const url = new URL(path, SDRAMA_BASE);

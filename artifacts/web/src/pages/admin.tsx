@@ -1,33 +1,79 @@
 import { useState } from "react";
 import { Layout } from "@/components/layout";
 import { Input, Button, Label } from "@/components/ui-elements";
-import { 
-  useCheckAdminSession, 
-  useAdminLogin, 
-  useAdminLogout, 
-  useGetAdminSettings, 
-  useUpdateAdminSettings,
-  getGetAdminSettingsQueryKey
+import {
+  useCheckAdminSession,
+  useAdminLogin,
+  useAdminLogout,
+  useListApiKeys,
+  useAddApiKey,
+  useUpdateApiKey,
+  useDeleteApiKey,
+  getListApiKeysQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { Lock, Key, CheckCircle2, ShieldAlert } from "lucide-react";
+import {
+  Lock,
+  Key,
+  Plus,
+  Trash2,
+  ToggleLeft,
+  ToggleRight,
+  RefreshCw,
+  ShieldAlert,
+  Activity,
+  CheckCircle2,
+  Pencil,
+} from "lucide-react";
+
+const DAILY_LIMIT = 86400;
+const MINUTE_LIMIT = 60;
+
+function UsageBar({ count, limit, label }: { count: number; limit: number; label: string }) {
+  const pct = Math.min(100, (count / limit) * 100);
+  const color = pct > 90 ? "bg-red-500" : pct > 70 ? "bg-amber-500" : "bg-emerald-500";
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-between text-xs text-white/50">
+        <span>{label}</span>
+        <span className="font-mono">{count.toLocaleString()} / {limit.toLocaleString()}</span>
+      </div>
+      <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+        <div className={`h-full rounded-full transition-all ${color}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
 
 export function Admin() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  
+
   const { data: session, isLoading: sessionLoading } = useCheckAdminSession();
-  const { data: settings, isLoading: settingsLoading } = useGetAdminSettings({
-    query: { enabled: !!session?.authenticated, queryKey: getGetAdminSettingsQueryKey() }
+  const { data: keysData, isLoading: keysLoading } = useListApiKeys({
+    query: {
+      enabled: !!session?.authenticated,
+      queryKey: getListApiKeysQueryKey(),
+      refetchInterval: 10_000,
+    },
   });
 
   const loginMutation = useAdminLogin();
   const logoutMutation = useAdminLogout();
-  const updateSettingsMutation = useUpdateAdminSettings();
+  const addKeyMutation = useAddApiKey();
+  const updateKeyMutation = useUpdateApiKey();
+  const deleteKeyMutation = useDeleteApiKey();
 
   const [password, setPassword] = useState("");
-  const [apiKey, setApiKey] = useState("");
+  const [newKeyName, setNewKeyName] = useState("");
+  const [newKeyValue, setNewKeyValue] = useState("");
+  const [editId, setEditId] = useState<number | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editKeyValue, setEditKeyValue] = useState("");
+
+  const invalidateKeys = () =>
+    queryClient.invalidateQueries({ queryKey: getListApiKeysQueryKey() });
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,9 +85,8 @@ export function Admin() {
           setPassword("");
           toast({ title: "Logged in successfully" });
         },
-        onError: () => {
-          toast({ title: "Login failed", description: "Invalid password", variant: "destructive" });
-        }
+        onError: () =>
+          toast({ title: "Login failed", description: "Invalid password", variant: "destructive" }),
       }
     );
   };
@@ -51,31 +96,84 @@ export function Admin() {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ["/api/admin/session"] });
         toast({ title: "Logged out" });
-      }
+      },
     });
   };
 
-  const handleUpdateApiKey = (e: React.FormEvent) => {
+  const handleAddKey = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!apiKey.trim()) return;
-    
-    updateSettingsMutation.mutate(
-      { data: { apiKey } },
+    if (!newKeyName.trim() || !newKeyValue.trim()) return;
+    addKeyMutation.mutate(
+      { data: { name: newKeyName.trim(), apiKey: newKeyValue.trim() } },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: ["/api/admin/settings"] });
-          setApiKey("");
-          toast({ title: "API Key updated", description: "The SDrama API key has been securely saved." });
+          invalidateKeys();
+          setNewKeyName("");
+          setNewKeyValue("");
+          toast({ title: "API Key added", description: `"${newKeyName}" has been saved securely.` });
         },
-        onError: () => {
-          toast({ title: "Update failed", variant: "destructive" });
-        }
+        onError: () =>
+          toast({ title: "Failed to add key", variant: "destructive" }),
+      }
+    );
+  };
+
+  const handleToggleActive = (id: number, current: boolean) => {
+    updateKeyMutation.mutate(
+      { id, data: { isActive: !current } },
+      {
+        onSuccess: () => {
+          invalidateKeys();
+          toast({ title: current ? "Key deactivated" : "Key activated" });
+        },
+        onError: () => toast({ title: "Failed to update key", variant: "destructive" }),
+      }
+    );
+  };
+
+  const handleDelete = (id: number, name: string) => {
+    if (!confirm(`Delete key "${name}"? This cannot be undone.`)) return;
+    deleteKeyMutation.mutate(
+      { id },
+      {
+        onSuccess: () => {
+          invalidateKeys();
+          toast({ title: "API Key deleted" });
+        },
+        onError: () => toast({ title: "Failed to delete key", variant: "destructive" }),
+      }
+    );
+  };
+
+  const handleSaveEdit = (id: number) => {
+    const payload: { name?: string; apiKey?: string } = {};
+    if (editName.trim()) payload.name = editName.trim();
+    if (editKeyValue.trim()) payload.apiKey = editKeyValue.trim();
+    if (Object.keys(payload).length === 0) {
+      setEditId(null);
+      return;
+    }
+    updateKeyMutation.mutate(
+      { id, data: payload },
+      {
+        onSuccess: () => {
+          invalidateKeys();
+          setEditId(null);
+          setEditName("");
+          setEditKeyValue("");
+          toast({ title: "Key updated" });
+        },
+        onError: () => toast({ title: "Failed to update key", variant: "destructive" }),
       }
     );
   };
 
   if (sessionLoading) {
-    return <Layout><div className="flex items-center justify-center min-h-[60vh]">Loading...</div></Layout>;
+    return (
+      <Layout>
+        <div className="flex items-center justify-center min-h-[60vh]">Loading...</div>
+      </Layout>
+    );
   }
 
   if (!session?.authenticated) {
@@ -87,13 +185,14 @@ export function Admin() {
               <Lock className="w-8 h-8 text-primary" />
             </div>
             <h1 className="text-2xl font-display font-bold text-center mb-2">Admin Access</h1>
-            <p className="text-center text-white/50 mb-8">Enter the master password to manage system settings.</p>
-            
+            <p className="text-center text-white/50 mb-8">
+              Enter the master password to manage system settings.
+            </p>
             <form onSubmit={handleLogin} className="space-y-6">
               <div className="space-y-2">
                 <Label>Admin Password</Label>
-                <Input 
-                  type="password" 
+                <Input
+                  type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -110,74 +209,225 @@ export function Admin() {
     );
   }
 
+  const keys = keysData?.data ?? [];
+  const totalKeys = keysData?.totalKeys ?? 0;
+  const activeKeys = keysData?.activeKeys ?? 0;
+  const totalDaily = keys.reduce((s, k) => s + k.dailyRequestCount, 0);
+
   return (
     <Layout>
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
-        <div className="flex items-center justify-between mb-12">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-10">
           <div>
-            <h1 className="text-3xl font-display font-bold">System Settings</h1>
-            <p className="text-white/50 mt-1">Manage external API integrations securely.</p>
+            <h1 className="text-3xl font-display font-bold">API Key Management</h1>
+            <p className="text-white/50 mt-1">Rotasi otomatis menjaga request dalam batas harian & per-menit.</p>
           </div>
           <Button variant="outline" onClick={handleLogout} isLoading={logoutMutation.isPending}>
             Logout
           </Button>
         </div>
 
-        <div className="p-8 rounded-3xl bg-card border border-white/5 shadow-xl space-y-8">
-          <div className="flex items-start gap-4 pb-8 border-b border-white/5">
-            <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center shrink-0">
-              <Key className="w-6 h-6 text-blue-500" />
+        {/* Stats bar */}
+        <div className="grid grid-cols-3 gap-4 mb-8">
+          {[
+            { label: "Total Keys", value: totalKeys, icon: Key },
+            { label: "Active Keys", value: activeKeys, icon: CheckCircle2 },
+            { label: "Daily Requests", value: totalDaily.toLocaleString(), icon: Activity },
+          ].map(({ label, value, icon: Icon }) => (
+            <div key={label} className="p-4 rounded-2xl bg-white/5 border border-white/5 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                <Icon className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold font-display">{value}</p>
+                <p className="text-xs text-white/50">{label}</p>
+              </div>
             </div>
-            <div className="flex-1">
-              <h2 className="text-xl font-bold mb-1">SDrama API Key</h2>
-              <p className="text-white/60 text-sm mb-4 leading-relaxed">
-                This key is used to authenticate requests to the SDrama service. It is never exposed to the frontend and is encrypted at rest in the database.
-              </p>
-              
-              {settingsLoading ? (
-                <div className="h-10 bg-white/5 animate-pulse rounded-lg" />
-              ) : (
-                <div className={`p-4 rounded-xl flex items-center gap-3 border ${settings?.hasApiKey ? 'bg-emerald-500/5 border-emerald-500/20' : 'bg-amber-500/5 border-amber-500/20'}`}>
-                  {settings?.hasApiKey ? (
-                    <>
-                      <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-                      <div>
-                        <p className="text-sm font-medium text-emerald-500">API Key is active</p>
-                        <p className="text-xs text-white/50 font-mono mt-0.5">{settings.apiKeyPreview}</p>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <ShieldAlert className="w-5 h-5 text-amber-500" />
-                      <p className="text-sm text-amber-500 font-medium">No API key configured. The site will not function correctly.</p>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
+          ))}
+        </div>
+
+        {/* Keys list */}
+        <div className="rounded-3xl bg-card border border-white/5 overflow-hidden mb-8">
+          <div className="px-6 py-4 border-b border-white/5 flex items-center justify-between">
+            <h2 className="font-display font-bold text-lg">API Keys</h2>
+            <button
+              onClick={invalidateKeys}
+              className="text-white/40 hover:text-white transition-colors"
+              title="Refresh"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
           </div>
 
-          <form onSubmit={handleUpdateApiKey} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Update API Key</Label>
-              <Input 
-                type="text" 
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="Paste new API key here..."
-                className="font-mono"
-              />
+          {keysLoading ? (
+            <div className="divide-y divide-white/5">
+              {Array(3).fill(0).map((_, i) => (
+                <div key={i} className="px-6 py-5 animate-pulse flex gap-4">
+                  <div className="w-8 h-8 rounded-lg bg-white/10" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-1/4 bg-white/10 rounded" />
+                    <div className="h-3 w-1/2 bg-white/10 rounded" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : keys.length === 0 ? (
+            <div className="px-6 py-16 text-center">
+              <ShieldAlert className="w-12 h-12 text-amber-500/50 mx-auto mb-4" />
+              <p className="text-white/60 font-medium mb-1">No API keys configured</p>
+              <p className="text-sm text-white/40">Add at least one key below to start streaming.</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-white/5">
+              {keys.map((key) => (
+                <div key={key.id} className="px-6 py-5">
+                  {editId === key.id ? (
+                    <div className="space-y-3">
+                      <div className="flex gap-3">
+                        <Input
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          placeholder={`Name (current: ${key.name})`}
+                          className="flex-1"
+                        />
+                        <Input
+                          value={editKeyValue}
+                          onChange={(e) => setEditKeyValue(e.target.value)}
+                          placeholder="New key value (leave blank to keep)"
+                          className="flex-1 font-mono"
+                        />
+                      </div>
+                      <div className="flex gap-2 justify-end">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => { setEditId(null); setEditName(""); setEditKeyValue(""); }}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => handleSaveEdit(key.id)}
+                          isLoading={updateKeyMutation.isPending}
+                        >
+                          Save
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className={`w-2 h-2 rounded-full shrink-0 ${key.isActive ? "bg-emerald-400" : "bg-white/20"}`} />
+                        <span className="font-semibold">{key.name}</span>
+                        <span className="font-mono text-xs text-white/40 bg-white/5 px-2 py-0.5 rounded">
+                          {key.keyPreview}
+                        </span>
+                        {!key.isActive && (
+                          <span className="text-xs text-white/30 bg-white/5 px-2 py-0.5 rounded">inactive</span>
+                        )}
+                        <div className="ml-auto flex items-center gap-1">
+                          <button
+                            onClick={() => { setEditId(key.id); setEditName(key.name); setEditKeyValue(""); }}
+                            className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors"
+                            title="Edit"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleToggleActive(key.id, key.isActive)}
+                            className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors"
+                            title={key.isActive ? "Deactivate" : "Activate"}
+                          >
+                            {key.isActive ? (
+                              <ToggleRight className="w-5 h-5 text-emerald-400" />
+                            ) : (
+                              <ToggleLeft className="w-5 h-5" />
+                            )}
+                          </button>
+                          <button
+                            onClick={() => handleDelete(key.id, key.name)}
+                            className="p-1.5 rounded-lg text-white/40 hover:text-red-400 hover:bg-red-400/10 transition-colors"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pl-5">
+                        <UsageBar
+                          count={key.dailyRequestCount}
+                          limit={DAILY_LIMIT}
+                          label="Daily (86.4k limit)"
+                        />
+                        <UsageBar
+                          count={key.minuteRequestCount}
+                          limit={MINUTE_LIMIT}
+                          label="Per-minute (60 limit)"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Add new key form */}
+        <div className="p-8 rounded-3xl bg-card border border-white/5 shadow-xl">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+              <Plus className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <h2 className="font-bold text-lg">Add New API Key</h2>
+              <p className="text-xs text-white/50">Key akan dienkripsi AES-256-GCM sebelum disimpan ke database.</p>
+            </div>
+          </div>
+          <form onSubmit={handleAddKey} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Label / Nama Key</Label>
+                <Input
+                  value={newKeyName}
+                  onChange={(e) => setNewKeyName(e.target.value)}
+                  placeholder='Contoh: "Key Utama", "Key Backup 1"'
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>API Key Value</Label>
+                <Input
+                  value={newKeyValue}
+                  onChange={(e) => setNewKeyValue(e.target.value)}
+                  placeholder="Paste API key dari SDrama..."
+                  className="font-mono"
+                  required
+                />
+              </div>
             </div>
             <div className="flex justify-end">
-              <Button 
-                type="submit" 
-                disabled={!apiKey.trim() || updateSettingsMutation.isPending}
-                isLoading={updateSettingsMutation.isPending}
+              <Button
+                type="submit"
+                disabled={!newKeyName.trim() || !newKeyValue.trim() || addKeyMutation.isPending}
+                isLoading={addKeyMutation.isPending}
               >
-                Save New Key
+                <Plus className="w-4 h-4 mr-2" /> Add Key
               </Button>
             </div>
           </form>
+        </div>
+
+        {/* Rotation info */}
+        <div className="mt-6 p-5 rounded-2xl bg-blue-500/5 border border-blue-500/10">
+          <h3 className="text-sm font-semibold text-blue-400 mb-2">Cara Kerja Rotasi</h3>
+          <ul className="text-xs text-white/50 space-y-1 list-disc pl-4">
+            <li>Setiap request otomatis memilih key yang paling sedikit pemakaian hariannya</li>
+            <li>Jika key mencapai 60 req/menit, sistem berpindah ke key lain</li>
+            <li>Jika key mencapai 86.400 req/hari, key tersebut dilewati hingga hari berikutnya</li>
+            <li>Counter harian direset otomatis tengah malam UTC</li>
+          </ul>
         </div>
       </div>
     </Layout>

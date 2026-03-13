@@ -91,8 +91,20 @@ Auth: Bearer token in Authorization header
 - `POST /api/admin/login` - Admin login
 - `POST /api/admin/logout` - Admin logout
 - `GET /api/admin/session` - Check session
-- `GET /api/admin/settings` - Get API key status
-- `PUT /api/admin/settings` - Update API key
+- `GET /api/admin/settings` - Get legacy single API key status
+- `PUT /api/admin/settings` - Update legacy single API key
+- `GET /api/admin/api-keys` - List all API keys (with usage stats)
+- `POST /api/admin/api-keys` - Add a new API key
+- `PATCH /api/admin/api-keys/:id` - Update key (name, key value, active status)
+- `DELETE /api/admin/api-keys/:id` - Delete a key
+
+### Multi-Key Rotation System
+- API keys stored in `api_keys` table (encrypted AES-256-GCM)
+- Rotation strategy: pick active key with lowest daily usage count
+- Per-minute limit: 60 req/min per key
+- Daily limit: 86,400 req/day per key
+- Daily counters reset automatically at midnight UTC
+- Frontend admin panel shows usage bars and key management UI
 
 ## Root Scripts
 

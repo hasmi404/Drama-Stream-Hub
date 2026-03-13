@@ -352,6 +352,88 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageResponse"
+  /admin/api-keys:
+    get:
+      operationId: listApiKeys
+      tags: [admin]
+      summary: List all API keys
+      responses:
+        "200":
+          description: API key list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeysListResponse"
+        "401":
+          description: Unauthorized
+    post:
+      operationId: addApiKey
+      tags: [admin]
+      summary: Add a new API key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddApiKeyBody"
+      responses:
+        "200":
+          description: Key added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          description: Unauthorized
+  /admin/api-keys/{id}:
+    patch:
+      operationId: updateApiKey
+      tags: [admin]
+      summary: Update an API key (rename, toggle active, or replace key value)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateApiKeyBody"
+      responses:
+        "200":
+          description: Key updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Key not found
+    delete:
+      operationId: deleteApiKey
+      tags: [admin]
+      summary: Delete an API key
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Key deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Key not found
 components:
   schemas:
     HealthStatus:
@@ -544,3 +626,62 @@ components:
       required:
         - success
         - message
+    ApiKeyEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        keyPreview:
+          type: string
+        isActive:
+          type: boolean
+        dailyRequestCount:
+          type: integer
+        minuteRequestCount:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - keyPreview
+        - isActive
+        - dailyRequestCount
+        - minuteRequestCount
+        - createdAt
+    ApiKeysListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiKeyEntry"
+        totalKeys:
+          type: integer
+        activeKeys:
+          type: integer
+      required:
+        - data
+        - totalKeys
+        - activeKeys
+    AddApiKeyBody:
+      type: object
+      properties:
+        name:
+          type: string
+        apiKey:
+          type: string
+      required:
+        - name
+        - apiKey
+    UpdateApiKeyBody:
+      type: object
+      properties:
+        name:
+          type: string
+        apiKey:
+          type: string
+        isActive:
+          type: boolean

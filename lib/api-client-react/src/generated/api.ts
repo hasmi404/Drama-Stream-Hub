@@ -17,11 +17,13 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AddApiKeyBody,
   AdminLoginBody,
   AdminLoginResponse,
   AdminSessionResponse,
   AdminSettingsResponse,
   AlphabetResponse,
+  ApiKeysListResponse,
   DramaDetailResponse,
   DramaListResponse,
   EpisodeListResponse,
@@ -37,6 +39,7 @@ import type {
   SearchDramasParams,
   TagsResponse,
   UpdateAdminSettingsBody,
+  UpdateApiKeyBody,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -1364,4 +1367,336 @@ export const useUpdateAdminSettings = <
   TContext
 > => {
   return useMutation(getUpdateAdminSettingsMutationOptions(options));
+};
+
+/**
+ * @summary List all API keys
+ */
+export const getListApiKeysUrl = () => {
+  return `/api/admin/api-keys`;
+};
+
+export const listApiKeys = async (
+  options?: RequestInit,
+): Promise<ApiKeysListResponse> => {
+  return customFetch<ApiKeysListResponse>(getListApiKeysUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListApiKeysQueryKey = () => {
+  return [`/api/admin/api-keys`] as const;
+};
+
+export const getListApiKeysQueryOptions = <
+  TData = Awaited<ReturnType<typeof listApiKeys>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listApiKeys>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListApiKeysQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listApiKeys>>> = ({
+    signal,
+  }) => listApiKeys({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listApiKeys>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListApiKeysQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listApiKeys>>
+>;
+export type ListApiKeysQueryError = ErrorType<void>;
+
+/**
+ * @summary List all API keys
+ */
+
+export function useListApiKeys<
+  TData = Awaited<ReturnType<typeof listApiKeys>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listApiKeys>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListApiKeysQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Add a new API key
+ */
+export const getAddApiKeyUrl = () => {
+  return `/api/admin/api-keys`;
+};
+
+export const addApiKey = async (
+  addApiKeyBody: AddApiKeyBody,
+  options?: RequestInit,
+): Promise<MessageResponse> => {
+  return customFetch<MessageResponse>(getAddApiKeyUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(addApiKeyBody),
+  });
+};
+
+export const getAddApiKeyMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addApiKey>>,
+    TError,
+    { data: BodyType<AddApiKeyBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addApiKey>>,
+  TError,
+  { data: BodyType<AddApiKeyBody> },
+  TContext
+> => {
+  const mutationKey = ["addApiKey"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addApiKey>>,
+    { data: BodyType<AddApiKeyBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return addApiKey(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddApiKeyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addApiKey>>
+>;
+export type AddApiKeyMutationBody = BodyType<AddApiKeyBody>;
+export type AddApiKeyMutationError = ErrorType<void>;
+
+/**
+ * @summary Add a new API key
+ */
+export const useAddApiKey = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addApiKey>>,
+    TError,
+    { data: BodyType<AddApiKeyBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addApiKey>>,
+  TError,
+  { data: BodyType<AddApiKeyBody> },
+  TContext
+> => {
+  return useMutation(getAddApiKeyMutationOptions(options));
+};
+
+/**
+ * @summary Update an API key (rename, toggle active, or replace key value)
+ */
+export const getUpdateApiKeyUrl = (id: number) => {
+  return `/api/admin/api-keys/${id}`;
+};
+
+export const updateApiKey = async (
+  id: number,
+  updateApiKeyBody: UpdateApiKeyBody,
+  options?: RequestInit,
+): Promise<MessageResponse> => {
+  return customFetch<MessageResponse>(getUpdateApiKeyUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateApiKeyBody),
+  });
+};
+
+export const getUpdateApiKeyMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateApiKey>>,
+    TError,
+    { id: number; data: BodyType<UpdateApiKeyBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateApiKey>>,
+  TError,
+  { id: number; data: BodyType<UpdateApiKeyBody> },
+  TContext
+> => {
+  const mutationKey = ["updateApiKey"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateApiKey>>,
+    { id: number; data: BodyType<UpdateApiKeyBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateApiKey(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateApiKeyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateApiKey>>
+>;
+export type UpdateApiKeyMutationBody = BodyType<UpdateApiKeyBody>;
+export type UpdateApiKeyMutationError = ErrorType<void>;
+
+/**
+ * @summary Update an API key (rename, toggle active, or replace key value)
+ */
+export const useUpdateApiKey = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateApiKey>>,
+    TError,
+    { id: number; data: BodyType<UpdateApiKeyBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateApiKey>>,
+  TError,
+  { id: number; data: BodyType<UpdateApiKeyBody> },
+  TContext
+> => {
+  return useMutation(getUpdateApiKeyMutationOptions(options));
+};
+
+/**
+ * @summary Delete an API key
+ */
+export const getDeleteApiKeyUrl = (id: number) => {
+  return `/api/admin/api-keys/${id}`;
+};
+
+export const deleteApiKey = async (
+  id: number,
+  options?: RequestInit,
+): Promise<MessageResponse> => {
+  return customFetch<MessageResponse>(getDeleteApiKeyUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteApiKeyMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteApiKey>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteApiKey>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteApiKey"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteApiKey>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteApiKey(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteApiKeyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteApiKey>>
+>;
+
+export type DeleteApiKeyMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete an API key
+ */
+export const useDeleteApiKey = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteApiKey>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteApiKey>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteApiKeyMutationOptions(options));
 };

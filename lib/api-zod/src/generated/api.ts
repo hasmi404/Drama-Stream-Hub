@@ -418,3 +418,65 @@ export const UpdateAdminSettingsResponse = zod.object({
   success: zod.boolean(),
   message: zod.string(),
 });
+
+/**
+ * @summary List all API keys
+ */
+export const ListApiKeysResponse = zod.object({
+  data: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+      keyPreview: zod.string(),
+      isActive: zod.boolean(),
+      dailyRequestCount: zod.number(),
+      minuteRequestCount: zod.number(),
+      createdAt: zod.string(),
+    }),
+  ),
+  totalKeys: zod.number(),
+  activeKeys: zod.number(),
+});
+
+/**
+ * @summary Add a new API key
+ */
+export const AddApiKeyBody = zod.object({
+  name: zod.string(),
+  apiKey: zod.string(),
+});
+
+export const AddApiKeyResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Update an API key (rename, toggle active, or replace key value)
+ */
+export const UpdateApiKeyParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateApiKeyBody = zod.object({
+  name: zod.string().optional(),
+  apiKey: zod.string().optional(),
+  isActive: zod.boolean().optional(),
+});
+
+export const UpdateApiKeyResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Delete an API key
+ */
+export const DeleteApiKeyParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeleteApiKeyResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string(),
+});

@@ -113,6 +113,33 @@ export interface MessageResponse {
   message: string;
 }
 
+export interface ApiKeyEntry {
+  id: number;
+  name: string;
+  keyPreview: string;
+  isActive: boolean;
+  dailyRequestCount: number;
+  minuteRequestCount: number;
+  createdAt: string;
+}
+
+export interface ApiKeysListResponse {
+  data: ApiKeyEntry[];
+  totalKeys: number;
+  activeKeys: number;
+}
+
+export interface AddApiKeyBody {
+  name: string;
+  apiKey: string;
+}
+
+export interface UpdateApiKeyBody {
+  name?: string;
+  apiKey?: string;
+  isActive?: boolean;
+}
+
 export type ListDramasParams = {
   page?: number;
   per_page?: number;

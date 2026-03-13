@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import crypto from "crypto";
-import { db, settingsTable, adminSessionsTable } from "@workspace/db";
+import { db, settingsTable, adminSessionsTable, apiKeysTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { encrypt, decrypt } from "../lib/crypto";
 
@@ -135,6 +135,132 @@ router.put("/admin/settings", async (req: Request, res: Response) => {
   }
 
   res.json({ success: true, message: "API key updated successfully" });
+});
+
+function maskKey(plainKey: string): string {
+  if (plainKey.length <= 12) return "***";
+  return plainKey.substring(0, 8) + "..." + plainKey.substring(plainKey.length - 4);
+}
+
+router.get("/admin/api-keys", async (req: Request, res: Response) => {
+  if (!(await isAuthenticated(req))) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const keys = await db.select().from(apiKeysTable).orderBy(apiKeysTable.id);
+
+  const data = keys.map((k: typeof apiKeysTable.$inferSelect) => {
+    let keyPreview = "***";
+    try {
+      const plain = decrypt(k.encryptedKey);
+      keyPreview = maskKey(plain);
+    } catch {
+    }
+    return {
+      id: k.id,
+      name: k.name,
+      keyPreview,
+      isActive: k.isActive,
+      dailyRequestCount: k.dailyRequestCount,
+      minuteRequestCount: k.minuteRequestCount,
+      createdAt: k.createdAt.toISOString(),
+    };
+  });
+
+  res.json({
+    data,
+    totalKeys: keys.length,
+    activeKeys: keys.filter((k: typeof apiKeysTable.$inferSelect) => k.isActive).length,
+  });
+});
+
+router.post("/admin/api-keys", async (req: Request, res: Response) => {
+  if (!(await isAuthenticated(req))) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { name, apiKey } = req.body;
+  if (!name || typeof name !== "string" || name.trim().length === 0) {
+    res.status(400).json({ success: false, message: "Name is required" });
+    return;
+  }
+  if (!apiKey || typeof apiKey !== "string" || apiKey.trim().length === 0) {
+    res.status(400).json({ success: false, message: "API key is required" });
+    return;
+  }
+
+  const encrypted = encrypt(apiKey.trim());
+  await db.insert(apiKeysTable).values({
+    name: name.trim(),
+    encryptedKey: encrypted,
+    isActive: true,
+  });
+
+  res.json({ success: true, message: "API key added successfully" });
+});
+
+router.patch("/admin/api-keys/:id", async (req: Request, res: Response) => {
+  if (!(await isAuthenticated(req))) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) {
+    res.status(400).json({ success: false, message: "Invalid key ID" });
+    return;
+  }
+
+  const existing = await db.select().from(apiKeysTable).where(eq(apiKeysTable.id, id)).limit(1);
+  if (existing.length === 0) {
+    res.status(404).json({ success: false, message: "API key not found" });
+    return;
+  }
+
+  const { name, apiKey, isActive } = req.body;
+  const updates: Partial<typeof apiKeysTable.$inferInsert> = {};
+
+  if (name !== undefined && typeof name === "string" && name.trim().length > 0) {
+    updates.name = name.trim();
+  }
+  if (apiKey !== undefined && typeof apiKey === "string" && apiKey.trim().length > 0) {
+    updates.encryptedKey = encrypt(apiKey.trim());
+  }
+  if (isActive !== undefined && typeof isActive === "boolean") {
+    updates.isActive = isActive;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ success: false, message: "No valid fields to update" });
+    return;
+  }
+
+  await db.update(apiKeysTable).set(updates).where(eq(apiKeysTable.id, id));
+  res.json({ success: true, message: "API key updated" });
+});
+
+router.delete("/admin/api-keys/:id", async (req: Request, res: Response) => {
+  if (!(await isAuthenticated(req))) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) {
+    res.status(400).json({ success: false, message: "Invalid key ID" });
+    return;
+  }
+
+  const existing = await db.select().from(apiKeysTable).where(eq(apiKeysTable.id, id)).limit(1);
+  if (existing.length === 0) {
+    res.status(404).json({ success: false, message: "API key not found" });
+    return;
+  }
+
+  await db.delete(apiKeysTable).where(eq(apiKeysTable.id, id));
+  res.json({ success: true, message: "API key deleted" });
 });
 
 export default router;
