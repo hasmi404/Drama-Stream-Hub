@@ -257,3 +257,162 @@ Tidak perlu reload Nginx kecuali ada perubahan config.
 find / -name "psql" 2>/dev/null
 # Biasanya ada di: /www/server/pgsql/bin/psql
 ```
+
+---
+
+## Menjalankan 2 Website di VPS yang Sama
+
+Kunci agar 2 website tidak tabrakan:
+
+| Yang harus berbeda | Website 1 | Website 2 |
+|---|---|---|
+| Folder | `/www/wwwroot/site1.com` | `/www/wwwroot/site2.com` |
+| Database | `db_site1` | `db_site2` |
+| Database user | `user_site1` | `user_site2` |
+| Port API | `8080` | `8081` |
+| PM2 app name | `site1-api` | `site2-api` |
+| Domain Nginx | `site1.com` | `site2.com` |
+
+---
+
+### Langkah A — Upload & Build Website Kedua
+
+```bash
+cd /www/wwwroot
+git clone https://github.com/username/dramalordz.git site2.com
+
+cd /www/wwwroot/site2.com
+pnpm install
+pnpm run build:prod
+```
+
+---
+
+### Langkah B — Buat Database Baru untuk Website Kedua
+
+Masuk psql:
+
+```bash
+/www/server/pgsql/bin/psql -U postgres
+```
+
+```sql
+CREATE USER user_site2 WITH PASSWORD 'password-site2';
+CREATE DATABASE db_site2 OWNER user_site2;
+GRANT ALL PRIVILEGES ON DATABASE db_site2 TO user_site2;
+\q
+```
+
+Beri akses schema:
+
+```bash
+/www/server/pgsql/bin/psql -U postgres -d db_site2
+```
+
+```sql
+GRANT ALL ON SCHEMA public TO user_site2;
+\q
+```
+
+Jalankan migrasi:
+
+```bash
+cd /www/wwwroot/site2.com
+export DATABASE_URL="postgresql://user_site2:password-site2@localhost:5432/db_site2"
+pnpm --filter @workspace/db run push
+```
+
+---
+
+### Langkah C — Jalankan API Server di Port Berbeda
+
+> Website pertama pakai port `8080`, website kedua pakai port `8081`.
+
+```bash
+cat > /www/wwwroot/site2.com/ecosystem.config.cjs << 'EOF'
+module.exports = {
+  apps: [{
+    name: "site2-api",
+    script: "artifacts/api-server/dist/index.cjs",
+    cwd: "/www/wwwroot/site2.com",
+    env: {
+      NODE_ENV: "production",
+      PORT: "8081",
+      DATABASE_URL: "postgresql://user_site2:password-site2@localhost:5432/db_site2",
+      ENCRYPTION_KEY: "generate-baru-dengan-openssl-rand-hex-32",
+      ADMIN_PASSWORD: "password-admin-site2"
+    }
+  }]
+}
+EOF
+
+pm2 start ecosystem.config.cjs
+pm2 save
+```
+
+Verifikasi keduanya jalan:
+
+```bash
+pm2 status
+# Harusnya ada 2 app: site1-api (port 8080) dan site2-api (port 8081)
+
+curl http://localhost:8080/api/public/affiliate-config  # website 1
+curl http://localhost:8081/api/public/affiliate-config  # website 2
+```
+
+---
+
+### Langkah D — Tambah Website Kedua di aaPanel
+
+1. Masuk aaPanel → **Website** → **Add Site**
+2. Masukkan domain `site2.com`
+3. Setelah dibuat, klik domain `site2.com` → **Config**
+4. Ganti isi config dengan:
+
+```nginx
+server {
+    listen 80;
+    server_name site2.com www.site2.com;
+
+    root /www/wwwroot/site2.com/artifacts/web/dist/public;
+    index index.html;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Cookie $http_cookie;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+```
+
+Klik **Save** → **Reload Nginx**.
+
+---
+
+### Ringkasan Perbedaan Antar Website
+
+```
+VPS
+├── Nginx (port 80/443)
+│   ├── site1.com  → root: /www/wwwroot/site1.com/artifacts/web/dist/public
+│   │               → /api/ proxy ke localhost:8080
+│   └── site2.com  → root: /www/wwwroot/site2.com/artifacts/web/dist/public
+│                   → /api/ proxy ke localhost:8081
+│
+├── PM2
+│   ├── site1-api  (port 8080, DB: db_site1)
+│   └── site2-api  (port 8081, DB: db_site2)
+│
+└── PostgreSQL
+    ├── db_site1  (user: user_site1)
+    └── db_site2  (user: user_site2)
+```
+
+Nginx yang membedakan domain mana → ke folder & port mana. Selama `server_name`, `root`, `proxy_pass port`, `database`, dan `PM2 name` berbeda, kedua website tidak akan tabrakan.
