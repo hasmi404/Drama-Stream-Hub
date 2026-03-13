@@ -1,0 +1,56 @@
+root@racknerd-00e898a:~# systemctl status nginx
+○ nginx.service - LSB: starts the nginx web server
+     Loaded: loaded (/etc/init.d/nginx; generated)
+     Active: inactive (dead)
+       Docs: man:systemd-sysv-generator(8)
+root@racknerd-00e898a:~# ufw allow 80
+ufw allow 443
+ufw status
+Rule added
+Rule added (v6)
+Rule added
+Rule added (v6)
+Status: active
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW       Anywhere                  
+7575                       ALLOW       Anywhere                  
+20/tcp                     ALLOW       Anywhere                  
+21/tcp                     ALLOW       Anywhere                  
+80/tcp                     ALLOW       Anywhere                  
+443/tcp                    ALLOW       Anywhere                  
+888/tcp                    ALLOW       Anywhere                  
+39000:40000/tcp            ALLOW       Anywhere                  
+23410/tcp                  ALLOW       Anywhere                  
+5432/tcp                   ALLOW       Anywhere                  
+5432/udp                   ALLOW       Anywhere                  
+80                         ALLOW       Anywhere                  
+443                        ALLOW       Anywhere                  
+22/tcp (v6)                ALLOW       Anywhere (v6)             
+7575 (v6)                  ALLOW       Anywhere (v6)             
+20/tcp (v6)                ALLOW       Anywhere (v6)             
+21/tcp (v6)                ALLOW       Anywhere (v6)             
+80/tcp (v6)                ALLOW       Anywhere (v6)             
+443/tcp (v6)               ALLOW       Anywhere (v6)             
+888/tcp (v6)               ALLOW       Anywhere (v6)             
+39000:40000/tcp (v6)       ALLOW       Anywhere (v6)             
+23410/tcp (v6)             ALLOW       Anywhere (v6)             
+5432/tcp (v6)              ALLOW       Anywhere (v6)             
+5432/udp (v6)              ALLOW       Anywhere (v6)             
+80 (v6)                    ALLOW       Anywhere (v6)             
+443 (v6)                   ALLOW       Anywhere (v6)             
+
+root@racknerd-00e898a:~# curl -I http://localhost
+HTTP/1.1 200 OK
+Server: nginx
+Date: Fri, 13 Mar 2026 15:17:21 GMT
+Content-Type: text/html
+Content-Length: 58286
+Last-Modified: Thu, 14 Nov 2024 08:07:25 GMT
+Connection: keep-alive
+Vary: Accept-Encoding
+ETag: "6735afbd-e3ae"
+Accept-Ranges: bytes
+
+root@racknerd-00e898a:~# 
