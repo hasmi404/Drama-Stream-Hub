@@ -19,8 +19,7 @@ export function usePlayer(url: string | undefined) {
     const handlePause = () => setIsPlaying(false);
     const handleTimeUpdate = () => setProgress(video.currentTime);
     const handleLoadedMetadata = () => setDuration(video.duration);
-    const handleError = (e: any) => {
-      console.error("Video error:", e);
+    const handleError = () => {
       setError("Failed to load video stream.");
     };
 

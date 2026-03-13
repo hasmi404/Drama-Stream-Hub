@@ -2,14 +2,18 @@ import crypto from "crypto";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 16;
-const TAG_LENGTH = 16;
 
 function getEncryptionKey(): Buffer {
   const key = process.env.ENCRYPTION_KEY;
   if (!key) {
-    const generated = crypto.randomBytes(32).toString("hex");
-    process.env.ENCRYPTION_KEY = generated;
-    return Buffer.from(generated, "hex");
+    throw new Error(
+      "ENCRYPTION_KEY environment variable is required. Set a 64-character hex string (32 bytes)."
+    );
+  }
+  if (!/^[0-9a-fA-F]{64}$/.test(key)) {
+    throw new Error(
+      "ENCRYPTION_KEY must be a 64-character hex string representing 32 bytes."
+    );
   }
   return Buffer.from(key, "hex");
 }

@@ -30,7 +30,7 @@ DramaBox - A drama streaming website built with React + Vite frontend and Expres
 ### Environment Variables
 - `DATABASE_URL` - PostgreSQL connection (auto-provisioned by Replit)
 - `ENCRYPTION_KEY` - 32-byte hex key for AES-256-GCM encryption of API keys
-- `ADMIN_PASSWORD` - Password for admin panel access (default: admin123)
+- `ADMIN_PASSWORD` - Password for admin panel access (REQUIRED - no default, server will error if unset)
 
 ## Structure
 

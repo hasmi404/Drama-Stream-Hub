@@ -7,7 +7,13 @@ import { encrypt, decrypt } from "../lib/crypto";
 const router: IRouter = Router();
 
 function getAdminPassword(): string {
-  return process.env.ADMIN_PASSWORD || "admin123";
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password) {
+    throw new Error(
+      "ADMIN_PASSWORD environment variable is required. Set it in Replit Secrets."
+    );
+  }
+  return password;
 }
 
 async function isAuthenticated(req: Request): Promise<boolean> {
@@ -28,31 +34,32 @@ async function isAuthenticated(req: Request): Promise<boolean> {
   return true;
 }
 
-function requireAuth(req: Request, res: Response): boolean {
-  return true;
-}
-
 router.post("/admin/login", async (req: Request, res: Response) => {
-  const { password } = req.body;
-  if (!password || password !== getAdminPassword()) {
-    res.status(401).json({ success: false, message: "Invalid password" });
-    return;
+  try {
+    const { password } = req.body;
+    if (!password || password !== getAdminPassword()) {
+      res.status(401).json({ success: false, message: "Invalid password" });
+      return;
+    }
+
+    const token = crypto.randomBytes(32).toString("hex");
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+    await db.insert(adminSessionsTable).values({ token, expiresAt });
+
+    res.cookie("admin_token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 24 * 60 * 60 * 1000,
+      path: "/",
+    });
+
+    res.json({ success: true, message: "Login successful" });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Internal server error";
+    res.status(500).json({ success: false, message });
   }
-
-  const token = crypto.randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
-  await db.insert(adminSessionsTable).values({ token, expiresAt });
-
-  res.cookie("admin_token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 24 * 60 * 60 * 1000,
-    path: "/",
-  });
-
-  res.json({ success: true, message: "Login successful" });
 });
 
 router.post("/admin/logout", async (req: Request, res: Response) => {
