@@ -9,7 +9,7 @@ const router: IRouter = Router();
 let _blockedCache: string[] = [];
 let _blockedCacheAt = 0;
 
-async function getBlockedExclude(): Promise<string | undefined> {
+async function getBlocked(): Promise<string[]> {
   if (Date.now() - _blockedCacheAt > 30_000) {
     const rows = await db
       .select()
@@ -23,16 +23,30 @@ async function getBlockedExclude(): Promise<string | undefined> {
     }
     _blockedCacheAt = Date.now();
   }
-  return _blockedCache.length > 0 ? _blockedCache.join(",") : undefined;
+  return _blockedCache;
+}
+
+// Filter drama list response from SDrama — removes any drama whose
+// provider_slug appears in the blocked list.
+function filterDramas(data: unknown, blocked: string[]): unknown {
+  if (!blocked.length) return data;
+  if (!data || typeof data !== "object") return data;
+  const obj = data as Record<string, unknown>;
+  if (!Array.isArray(obj.data)) return data;
+  return {
+    ...obj,
+    data: (obj.data as Record<string, unknown>[]).filter(
+      (drama) => !blocked.includes((drama.provider_slug as string) ?? "")
+    ),
+  };
 }
 
 // ── Routes ───────────────────────────────────────────────────────────────────
 
 router.get("/sdrama/dramas", async (req: Request, res: Response) => {
   const { page, per_page, provider, providers, exclude, tag, language, sort_by, sort_order } = req.query;
-  const blockedExclude = await getBlockedExclude();
-  // Merge request-level exclude with blocked providers
-  const mergedExclude = [exclude as string, blockedExclude].filter(Boolean).join(",") || undefined;
+  const blocked = await getBlocked();
+  const mergedExclude = [exclude as string, blocked.join(",")].filter(Boolean).join(",") || undefined;
   const result = await sdramaFetch("/api/dramas", {
     page: page as string,
     per_page: per_page as string,
@@ -44,41 +58,41 @@ router.get("/sdrama/dramas", async (req: Request, res: Response) => {
     sort_by: sort_by as string,
     sort_order: sort_order as string,
   });
-  res.status(result.status).json(result.data);
+  res.status(result.status).json(filterDramas(result.data, blocked));
 });
 
 router.get("/sdrama/dramas/popular", async (req: Request, res: Response) => {
   const { per_page, provider } = req.query;
-  const blockedExclude = await getBlockedExclude();
+  const blocked = await getBlocked();
   const result = await sdramaFetch("/api/dramas/popular", {
     per_page: per_page as string,
     provider: provider as string,
-    exclude: blockedExclude,
+    exclude: blocked.join(",") || undefined,
   });
-  res.status(result.status).json(result.data);
+  res.status(result.status).json(filterDramas(result.data, blocked));
 });
 
 router.get("/sdrama/dramas/trending", async (req: Request, res: Response) => {
   const { per_page, provider } = req.query;
-  const blockedExclude = await getBlockedExclude();
+  const blocked = await getBlocked();
   const result = await sdramaFetch("/api/dramas/trending", {
     per_page: per_page as string,
     provider: provider as string,
-    exclude: blockedExclude,
+    exclude: blocked.join(",") || undefined,
   });
-  res.status(result.status).json(result.data);
+  res.status(result.status).json(filterDramas(result.data, blocked));
 });
 
 router.get("/sdrama/dramas/alphabet", async (req: Request, res: Response) => {
   const { letter, per_page, page } = req.query;
-  const blockedExclude = await getBlockedExclude();
+  const blocked = await getBlocked();
   const result = await sdramaFetch("/api/dramas/alphabet", {
     letter: letter as string,
     per_page: per_page as string,
     page: page as string,
-    exclude: blockedExclude,
+    exclude: blocked.join(",") || undefined,
   });
-  res.status(result.status).json(result.data);
+  res.status(result.status).json(filterDramas(result.data, blocked));
 });
 
 router.get("/sdrama/dramas/:id/episodes", async (req: Request, res: Response) => {
@@ -100,7 +114,7 @@ router.get("/sdrama/dramas/:id", async (req: Request, res: Response) => {
 
 router.get("/sdrama/search", async (req: Request, res: Response) => {
   const { q, provider, language, tag, per_page, page } = req.query;
-  const blockedExclude = await getBlockedExclude();
+  const blocked = await getBlocked();
   const result = await sdramaFetch("/api/search", {
     q: q as string,
     provider: provider as string,
@@ -108,9 +122,9 @@ router.get("/sdrama/search", async (req: Request, res: Response) => {
     tag: tag as string,
     per_page: per_page as string,
     page: page as string,
-    exclude: blockedExclude,
+    exclude: blocked.join(",") || undefined,
   });
-  res.status(result.status).json(result.data);
+  res.status(result.status).json(filterDramas(result.data, blocked));
 });
 
 router.get("/sdrama/providers", async (_req: Request, res: Response) => {

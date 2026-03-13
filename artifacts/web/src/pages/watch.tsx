@@ -52,9 +52,14 @@ export function Watch() {
     }
   }, [epNumber, qualityOptions.join(",")]);
 
-  const videoUrl = selectedQuality
+  const rawVideoUrl = selectedQuality
     ? (qualities[selectedQuality] ?? currentEp?.video_url)
     : currentEp?.video_url;
+
+  // Upgrade HTTP → HTTPS to prevent mixed-content blocking on HTTPS sites
+  const videoUrl = rawVideoUrl
+    ? rawVideoUrl.replace(/^http:\/\//i, "https://")
+    : undefined;
 
   const { videoRef, isPlaying, error, togglePlay } = usePlayer(videoUrl);
 
@@ -104,7 +109,13 @@ export function Watch() {
         </div>
 
         {/* Video + play overlay */}
-        {error ? (
+        {!videoUrl ? (
+          <div className="w-full aspect-video flex flex-col items-center justify-center gap-3 bg-black text-center px-6">
+            <AlertCircle className="w-10 h-10 text-yellow-500" />
+            <p className="text-white/70 text-sm">Video tidak tersedia untuk episode ini.</p>
+            <p className="text-white/30 text-xs">Provider mungkin tidak menyediakan link video.</p>
+          </div>
+        ) : error ? (
           <div className="w-full aspect-video flex flex-col items-center justify-center gap-3 bg-black text-center px-6">
             <AlertCircle className="w-10 h-10 text-destructive" />
             <p className="text-white/70 text-sm">{error}</p>
