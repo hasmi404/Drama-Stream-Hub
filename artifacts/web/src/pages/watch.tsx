@@ -3,9 +3,9 @@ import { useRoute, Link, useLocation } from "wouter";
 import { useGetDramaDetail, getGetDramaDetailQueryKey } from "@workspace/api-client-react";
 import { usePlayer } from "@/hooks/use-player";
 import { Button } from "@/components/ui-elements";
-import { ArrowLeft, SkipBack, SkipForward, Play, AlertCircle } from "lucide-react";
+import { ArrowLeft, SkipBack, SkipForward, Play, AlertCircle, ChevronDown } from "lucide-react";
 
-const EPISODE_STALE_MS = 45 * 60 * 1000; // 45 min — re-fetch before 1 hr signed URL expiry
+const EPISODE_STALE_MS = 45 * 60 * 1000;
 
 export function Watch() {
   const [, params] = useRoute("/watch/:id/:ep");
@@ -19,25 +19,18 @@ export function Watch() {
       queryKey: getGetDramaDetailQueryKey(dramaId),
       staleTime: EPISODE_STALE_MS,
       gcTime: EPISODE_STALE_MS + 5 * 60 * 1000,
-      refetchOnWindowFocus: true, // Re-fetch if user tabs back after long absence
+      refetchOnWindowFocus: true,
     },
   });
 
-  // Track how long the episode data has been loaded; re-fetch before URL expiry
   const loadedAtRef = useRef<number>(Date.now());
   useEffect(() => {
-    if (data) {
-      loadedAtRef.current = Date.now();
-    }
+    if (data) loadedAtRef.current = Date.now();
   }, [data]);
 
-  // Re-fetch if data is older than 45 min when user switches episode
   useEffect(() => {
     if (!dramaId) return;
-    const age = Date.now() - loadedAtRef.current;
-    if (age > EPISODE_STALE_MS) {
-      refetch();
-    }
+    if (Date.now() - loadedAtRef.current > EPISODE_STALE_MS) refetch();
   }, [epNumber, dramaId, refetch]);
 
   const episodes = data?.data?.episodes || [];
@@ -51,14 +44,14 @@ export function Watch() {
     if (qualityOptions.length > 0) {
       const isValid = selectedQuality && qualityOptions.includes(selectedQuality);
       if (!isValid) {
-        const best = qualityOptions.includes("1080p") ? "1080p" :
-                     qualityOptions.includes("720p") ? "720p" : qualityOptions[0];
+        const best = qualityOptions.includes("1080p") ? "1080p"
+          : qualityOptions.includes("720p") ? "720p"
+          : qualityOptions[0];
         setSelectedQuality(best);
       }
     }
   }, [epNumber, qualityOptions.join(",")]);
 
-  // Use selected quality URL, or fall back to the raw video_url if qualities is null
   const videoUrl = selectedQuality
     ? (qualities[selectedQuality] ?? currentEp?.video_url)
     : currentEp?.video_url;
@@ -68,67 +61,69 @@ export function Watch() {
   const prevEp = episodes.find(e => e.episode_index === epNumber - 1);
   const nextEp = episodes.find(e => e.episode_index === epNumber + 1);
 
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      videoRef.current?.parentElement?.requestFullscreen();
-    } else {
-      document.exitFullscreen();
-    }
-  };
-  void toggleFullscreen;
-
   if (isLoading) {
-    return <div className="w-full h-screen bg-black flex items-center justify-center text-white/50">Loading player...</div>;
+    return (
+      <div className="w-full h-screen bg-black flex items-center justify-center text-white/50">
+        Loading player...
+      </div>
+    );
   }
 
   if (!currentEp) {
     return (
-      <div className="w-full h-screen bg-black flex flex-col items-center justify-center text-white">
-        <AlertCircle className="w-12 h-12 text-destructive mb-4" />
-        <h2 className="text-2xl font-bold mb-4">Episode not found</h2>
+      <div className="w-full h-screen bg-black flex flex-col items-center justify-center text-white gap-4">
+        <AlertCircle className="w-12 h-12 text-destructive" />
+        <h2 className="text-2xl font-bold">Episode not found</h2>
         <Link href={`/drama/${dramaId}`}><Button>Back to Drama</Button></Link>
       </div>
     );
   }
 
+  const dramaTitle = data?.data?.drama?.title ?? "";
+  const epTitle = currentEp.episode_name || `Episode ${epNumber}`;
+
   return (
     <div className="min-h-screen bg-black text-white flex flex-col">
-      {/* Top Nav Overlay */}
-      <div className="absolute top-0 w-full p-6 z-20 bg-gradient-to-b from-black/80 to-transparent flex items-center justify-between opacity-0 hover:opacity-100 transition-opacity duration-300">
-        <Link href={`/drama/${dramaId}`} className="flex items-center gap-3 text-white/80 hover:text-white">
-          <ArrowLeft className="w-6 h-6" />
-          <span className="font-medium">{data?.data?.drama?.title}</span>
-        </Link>
-        <div className="text-sm font-medium px-3 py-1 rounded-md bg-white/10 backdrop-blur-md">
-          Episode {epNumber}
+
+      {/* ── Video section ───────────────────────────────────────── */}
+      <div className="relative w-full bg-black">
+        {/* Always-visible top bar on mobile, hover-visible on desktop */}
+        <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-3 py-3 sm:px-5 sm:py-4 bg-gradient-to-b from-black/80 to-transparent sm:opacity-0 sm:group-hover:opacity-100 sm:transition-opacity">
+          <Link
+            href={`/drama/${dramaId}`}
+            className="flex items-center gap-2 text-white/90 hover:text-white active:scale-95 transition-all"
+          >
+            <div className="w-8 h-8 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center">
+              <ArrowLeft className="w-4 h-4" />
+            </div>
+            <span className="text-sm font-medium line-clamp-1 max-w-[180px] sm:max-w-xs hidden xs:block">{dramaTitle}</span>
+          </Link>
+          <div className="text-xs font-semibold px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-sm">
+            Ep {epNumber}
+          </div>
         </div>
-      </div>
 
-      {/* Main Player Area */}
-      <div className="flex-1 flex items-center justify-center bg-black relative group">
-
+        {/* Video + play overlay */}
         {error ? (
-          <div className="text-center">
-            <AlertCircle className="w-12 h-12 text-destructive mx-auto mb-4" />
-            <p className="text-lg text-white/80">{error}</p>
+          <div className="w-full aspect-video flex flex-col items-center justify-center gap-3 bg-black text-center px-6">
+            <AlertCircle className="w-10 h-10 text-destructive" />
+            <p className="text-white/70 text-sm">{error}</p>
           </div>
         ) : (
-          <div className="w-full max-w-6xl aspect-video relative bg-black shadow-2xl">
+          <div className="w-full aspect-video relative bg-black group sm:group">
             <video
               ref={videoRef}
               className="w-full h-full object-contain"
-              onClick={togglePlay}
               playsInline
-              controls={true}
+              controls
             />
-
             {!isPlaying && (
               <div
-                className="absolute inset-0 flex items-center justify-center bg-black/40 cursor-pointer"
+                className="absolute inset-0 flex items-center justify-center cursor-pointer"
                 onClick={togglePlay}
               >
-                <div className="w-20 h-20 rounded-full bg-primary/90 flex items-center justify-center backdrop-blur-sm hover:scale-105 transition-transform">
-                  <Play className="w-8 h-8 fill-white ml-2" />
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-primary/90 flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-transform">
+                  <Play className="w-7 h-7 sm:w-8 sm:h-8 fill-white ml-1" />
                 </div>
               </div>
             )}
@@ -136,55 +131,84 @@ export function Watch() {
         )}
       </div>
 
-      {/* Bottom Controls / Info Bar */}
-      <div className="bg-zinc-950 border-t border-white/10 p-6 z-10">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+      {/* ── Info + Controls bar ──────────────────────────────────── */}
+      <div className="bg-zinc-950 border-t border-white/5 px-4 py-4 sm:px-6 sm:py-5">
 
-          <div className="flex-1">
-            <h1 className="text-2xl font-display font-bold mb-1">
-              {currentEp.episode_name || `Episode ${epNumber}`}
-            </h1>
-            <p className="text-sm text-white/50">{data?.data?.drama?.title}</p>
-          </div>
+        {/* Episode title & drama name */}
+        <div className="mb-4">
+          <h1 className="text-lg sm:text-2xl font-display font-bold leading-tight line-clamp-2">
+            {epTitle}
+          </h1>
+          <p className="text-xs sm:text-sm text-white/50 mt-0.5 line-clamp-1">{dramaTitle}</p>
+        </div>
 
-          <div className="flex items-center gap-4">
-            {/* Quality Selector */}
-            {qualityOptions.length > 1 && (
+        {/* Controls row */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          {/* Quality selector */}
+          {qualityOptions.length > 1 ? (
+            <div className="relative">
               <select
                 value={selectedQuality}
                 onChange={(e) => setSelectedQuality(e.target.value)}
-                className="bg-white/10 border border-white/10 rounded-lg px-3 py-2 text-sm focus:ring-0 cursor-pointer outline-none"
+                className="appearance-none bg-white/10 border border-white/10 rounded-lg pl-3 pr-8 py-2 text-sm focus:outline-none cursor-pointer"
               >
                 {qualityOptions.map(q => (
                   <option key={q} value={q} className="bg-zinc-900">{q}</option>
                 ))}
               </select>
-            )}
-
-            <div className="h-8 w-px bg-white/10 mx-2 hidden md:block" />
-
-            {/* Navigation */}
-            <div className="flex items-center gap-3">
-              <Button
-                variant="outline"
-                disabled={!prevEp}
-                onClick={() => prevEp && navigate(`/watch/${dramaId}/${prevEp.episode_index}`)}
-                className="bg-white/5 border-white/10"
-              >
-                <SkipBack className="w-4 h-4 mr-2" /> Prev
-              </Button>
-              <Button
-                variant="primary"
-                disabled={!nextEp}
-                onClick={() => nextEp && navigate(`/watch/${dramaId}/${nextEp.episode_index}`)}
-              >
-                Next <SkipForward className="w-4 h-4 ml-2" />
-              </Button>
+              <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none text-white/50" />
             </div>
-          </div>
+          ) : (
+            <div />
+          )}
 
+          {/* Prev / Next */}
+          <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+            <Button
+              variant="outline"
+              disabled={!prevEp}
+              onClick={() => prevEp && navigate(`/watch/${dramaId}/${prevEp.episode_index}`)}
+              className="bg-white/5 border-white/10 text-sm px-3 sm:px-4"
+            >
+              <SkipBack className="w-3.5 h-3.5 mr-1.5" /> Prev
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!nextEp}
+              onClick={() => nextEp && navigate(`/watch/${dramaId}/${nextEp.episode_index}`)}
+              className="text-sm px-3 sm:px-4"
+            >
+              Next <SkipForward className="w-3.5 h-3.5 ml-1.5" />
+            </Button>
+          </div>
         </div>
+
       </div>
+
+      {/* ── Episode list (mobile quick-nav) ─────────────────────── */}
+      {episodes.length > 1 && (
+        <div className="bg-zinc-950 border-t border-white/5 px-4 pb-6 pt-2">
+          <p className="text-xs text-white/40 uppercase tracking-wide mb-3 font-semibold">
+            Episodes ({episodes.length})
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {episodes.map(ep => (
+              <button
+                key={ep.id}
+                onClick={() => ep.episode_index !== undefined && navigate(`/watch/${dramaId}/${ep.episode_index}`)}
+                className={`w-10 h-10 rounded-lg text-sm font-bold transition-all ${
+                  ep.episode_index === epNumber
+                    ? "bg-primary text-white"
+                    : "bg-white/10 text-white/70 hover:bg-white/20"
+                }`}
+              >
+                {ep.episode_index}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
