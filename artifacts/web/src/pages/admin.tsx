@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Layout } from "@/components/layout";
 import { Input, Button, Label } from "@/components/ui-elements";
 import {
@@ -25,6 +25,8 @@ import {
   Activity,
   CheckCircle2,
   Pencil,
+  ShoppingBag,
+  Save,
 } from "lucide-react";
 
 const DAILY_LIMIT = 86400;
@@ -71,6 +73,47 @@ export function Admin() {
   const [editId, setEditId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
   const [editKeyValue, setEditKeyValue] = useState("");
+
+  // Affiliate settings state
+  const [affiliateUrl, setAffiliateUrl] = useState("");
+  const [affiliateInterval, setAffiliateInterval] = useState(10);
+  const [affiliateEnabled, setAffiliateEnabled] = useState(false);
+  const [affiliateSaving, setAffiliateSaving] = useState(false);
+
+  useEffect(() => {
+    if (!session?.authenticated) return;
+    fetch("/api/admin/affiliate", { credentials: "include" })
+      .then(r => r.json())
+      .then(d => {
+        setAffiliateUrl(d.url ?? "");
+        setAffiliateInterval(d.intervalMinutes ?? 10);
+        setAffiliateEnabled(d.enabled ?? false);
+      })
+      .catch(() => {});
+  }, [session?.authenticated]);
+
+  const handleSaveAffiliate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAffiliateSaving(true);
+    try {
+      const res = await fetch("/api/admin/affiliate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ url: affiliateUrl, intervalMinutes: affiliateInterval, enabled: affiliateEnabled }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast({ title: "Affiliate settings saved" });
+      } else {
+        toast({ title: "Failed to save", description: data.message, variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Network error", variant: "destructive" });
+    } finally {
+      setAffiliateSaving(false);
+    }
+  };
 
   const invalidateKeys = () =>
     queryClient.invalidateQueries({ queryKey: getListApiKeysQueryKey() });
@@ -414,6 +457,68 @@ export function Admin() {
                 isLoading={addKeyMutation.isPending}
               >
                 <Plus className="w-4 h-4 mr-2" /> Add Key
+              </Button>
+            </div>
+          </form>
+        </div>
+
+        {/* Shopee Affiliate Settings */}
+        <div className="mt-8 p-8 rounded-3xl bg-card border border-white/5 shadow-xl">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center">
+              <ShoppingBag className="w-5 h-5 text-orange-400" />
+            </div>
+            <div>
+              <h2 className="font-bold text-lg">Shopee Affiliate Redirect</h2>
+              <p className="text-xs text-white/50">Pengunjung akan diarahkan ke link affiliate setiap interval tertentu.</p>
+            </div>
+          </div>
+          <form onSubmit={handleSaveAffiliate} className="space-y-5">
+            <div className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/5">
+              <div>
+                <p className="font-medium text-sm">Aktifkan Redirect</p>
+                <p className="text-xs text-white/40 mt-0.5">Tampilkan popup Shopee kepada pengunjung</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAffiliateEnabled(!affiliateEnabled)}
+                className="relative w-12 h-6 rounded-full transition-colors focus:outline-none"
+                style={{ backgroundColor: affiliateEnabled ? "hsl(var(--primary))" : "rgba(255,255,255,0.1)" }}
+              >
+                <span
+                  className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"
+                  style={{ transform: affiliateEnabled ? "translateX(24px)" : "translateX(0)" }}
+                />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Link Shopee Affiliate</Label>
+              <Input
+                value={affiliateUrl}
+                onChange={(e) => setAffiliateUrl(e.target.value)}
+                placeholder="https://s.shopee.co.id/xxxx"
+                type="url"
+              />
+              <p className="text-xs text-white/30">Paste link affiliate Shopee kamu di sini</p>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Interval Redirect (menit)</Label>
+              <Input
+                value={affiliateInterval}
+                onChange={(e) => setAffiliateInterval(Math.max(1, parseInt(e.target.value) || 10))}
+                type="number"
+                min={1}
+                max={120}
+                placeholder="10"
+              />
+              <p className="text-xs text-white/30">Popup akan muncul setiap {affiliateInterval} menit selama pengunjung browsing</p>
+            </div>
+
+            <div className="flex justify-end">
+              <Button type="submit" disabled={affiliateSaving} isLoading={affiliateSaving}>
+                <Save className="w-4 h-4 mr-2" /> Simpan Pengaturan
               </Button>
             </div>
           </form>

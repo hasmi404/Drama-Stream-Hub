@@ -263,4 +263,60 @@ router.delete("/admin/api-keys/:id", async (req: Request, res: Response) => {
   res.json({ success: true, message: "API key deleted" });
 });
 
+// ── Affiliate settings ──────────────────────────────────────────────────────
+
+async function getSetting(key: string): Promise<string | null> {
+  const rows = await db.select().from(settingsTable).where(eq(settingsTable.key, key)).limit(1);
+  return rows.length > 0 ? rows[0].value : null;
+}
+
+async function setSetting(key: string, value: string): Promise<void> {
+  const existing = await db.select().from(settingsTable).where(eq(settingsTable.key, key)).limit(1);
+  if (existing.length > 0) {
+    await db.update(settingsTable).set({ value, updatedAt: new Date() }).where(eq(settingsTable.key, key));
+  } else {
+    await db.insert(settingsTable).values({ key, value });
+  }
+}
+
+router.get("/admin/affiliate", async (req: Request, res: Response) => {
+  if (!(await isAuthenticated(req))) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const url = await getSetting("affiliate_url") ?? "";
+  const intervalMinutes = parseInt(await getSetting("affiliate_interval_minutes") ?? "10", 10);
+  const enabled = (await getSetting("affiliate_enabled")) === "true";
+  res.json({ url, intervalMinutes, enabled });
+});
+
+router.post("/admin/affiliate", async (req: Request, res: Response) => {
+  if (!(await isAuthenticated(req))) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const { url, intervalMinutes, enabled } = req.body;
+  if (typeof url !== "string") {
+    res.status(400).json({ success: false, message: "url is required" });
+    return;
+  }
+  const mins = parseInt(String(intervalMinutes), 10);
+  if (isNaN(mins) || mins < 1) {
+    res.status(400).json({ success: false, message: "intervalMinutes must be a positive integer" });
+    return;
+  }
+  await setSetting("affiliate_url", url.trim());
+  await setSetting("affiliate_interval_minutes", String(mins));
+  await setSetting("affiliate_enabled", enabled === true ? "true" : "false");
+  res.json({ success: true, message: "Affiliate settings saved" });
+});
+
+// Public endpoint — frontend reads this without auth
+router.get("/public/affiliate-config", async (_req: Request, res: Response) => {
+  const url = await getSetting("affiliate_url") ?? "";
+  const intervalMinutes = parseInt(await getSetting("affiliate_interval_minutes") ?? "10", 10);
+  const enabled = (await getSetting("affiliate_enabled")) === "true";
+  res.json({ url, intervalMinutes, enabled });
+});
+
 export default router;
