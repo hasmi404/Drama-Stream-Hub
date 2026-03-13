@@ -319,4 +319,38 @@ router.get("/public/affiliate-config", async (_req: Request, res: Response) => {
   res.json({ url, intervalMinutes, enabled });
 });
 
+// ── Blocked providers ───────────────────────────────────────────────────────
+
+router.get("/admin/blocked-providers", async (req: Request, res: Response) => {
+  if (!(await isAuthenticated(req))) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const raw = await getSetting("blocked_providers");
+  const blocked: string[] = raw ? JSON.parse(raw) : [];
+  res.json({ blocked });
+});
+
+router.post("/admin/blocked-providers", async (req: Request, res: Response) => {
+  if (!(await isAuthenticated(req))) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const { blocked } = req.body;
+  if (!Array.isArray(blocked)) {
+    res.status(400).json({ success: false, message: "blocked must be an array of provider slugs" });
+    return;
+  }
+  const filtered = blocked.filter((b): b is string => typeof b === "string" && b.trim().length > 0);
+  await setSetting("blocked_providers", JSON.stringify(filtered));
+  res.json({ success: true, message: "Blocked providers saved", blocked: filtered });
+});
+
+// Public endpoint — SDrama proxy + frontend can read this
+router.get("/public/blocked-providers", async (_req: Request, res: Response) => {
+  const raw = await getSetting("blocked_providers");
+  const blocked: string[] = raw ? JSON.parse(raw) : [];
+  res.json({ blocked });
+});
+
 export default router;

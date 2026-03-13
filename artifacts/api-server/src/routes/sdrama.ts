@@ -1,16 +1,44 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { sdramaFetch } from "../lib/sdrama";
+import { db, settingsTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 
 const router: IRouter = Router();
 
+// ── Blocked-providers cache (30 s TTL) ──────────────────────────────────────
+let _blockedCache: string[] = [];
+let _blockedCacheAt = 0;
+
+async function getBlockedExclude(): Promise<string | undefined> {
+  if (Date.now() - _blockedCacheAt > 30_000) {
+    const rows = await db
+      .select()
+      .from(settingsTable)
+      .where(eq(settingsTable.key, "blocked_providers"))
+      .limit(1);
+    try {
+      _blockedCache = rows.length > 0 && rows[0].value ? JSON.parse(rows[0].value) : [];
+    } catch {
+      _blockedCache = [];
+    }
+    _blockedCacheAt = Date.now();
+  }
+  return _blockedCache.length > 0 ? _blockedCache.join(",") : undefined;
+}
+
+// ── Routes ───────────────────────────────────────────────────────────────────
+
 router.get("/sdrama/dramas", async (req: Request, res: Response) => {
   const { page, per_page, provider, providers, exclude, tag, language, sort_by, sort_order } = req.query;
+  const blockedExclude = await getBlockedExclude();
+  // Merge request-level exclude with blocked providers
+  const mergedExclude = [exclude as string, blockedExclude].filter(Boolean).join(",") || undefined;
   const result = await sdramaFetch("/api/dramas", {
     page: page as string,
     per_page: per_page as string,
     provider: provider as string,
     providers: providers as string,
-    exclude: exclude as string,
+    exclude: mergedExclude,
     tag: tag as string,
     language: language as string,
     sort_by: sort_by as string,
@@ -21,28 +49,34 @@ router.get("/sdrama/dramas", async (req: Request, res: Response) => {
 
 router.get("/sdrama/dramas/popular", async (req: Request, res: Response) => {
   const { per_page, provider } = req.query;
+  const blockedExclude = await getBlockedExclude();
   const result = await sdramaFetch("/api/dramas/popular", {
     per_page: per_page as string,
     provider: provider as string,
+    exclude: blockedExclude,
   });
   res.status(result.status).json(result.data);
 });
 
 router.get("/sdrama/dramas/trending", async (req: Request, res: Response) => {
   const { per_page, provider } = req.query;
+  const blockedExclude = await getBlockedExclude();
   const result = await sdramaFetch("/api/dramas/trending", {
     per_page: per_page as string,
     provider: provider as string,
+    exclude: blockedExclude,
   });
   res.status(result.status).json(result.data);
 });
 
 router.get("/sdrama/dramas/alphabet", async (req: Request, res: Response) => {
   const { letter, per_page, page } = req.query;
+  const blockedExclude = await getBlockedExclude();
   const result = await sdramaFetch("/api/dramas/alphabet", {
     letter: letter as string,
     per_page: per_page as string,
     page: page as string,
+    exclude: blockedExclude,
   });
   res.status(result.status).json(result.data);
 });
@@ -66,6 +100,7 @@ router.get("/sdrama/dramas/:id", async (req: Request, res: Response) => {
 
 router.get("/sdrama/search", async (req: Request, res: Response) => {
   const { q, provider, language, tag, per_page, page } = req.query;
+  const blockedExclude = await getBlockedExclude();
   const result = await sdramaFetch("/api/search", {
     q: q as string,
     provider: provider as string,
@@ -73,6 +108,7 @@ router.get("/sdrama/search", async (req: Request, res: Response) => {
     tag: tag as string,
     per_page: per_page as string,
     page: page as string,
+    exclude: blockedExclude,
   });
   res.status(result.status).json(result.data);
 });

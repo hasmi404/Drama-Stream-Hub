@@ -27,7 +27,30 @@ import {
   Pencil,
   ShoppingBag,
   Save,
+  EyeOff,
 } from "lucide-react";
+
+const ALL_PROVIDERS: { slug: string; label: string }[] = [
+  { slug: "melolo",     label: "Melolo" },
+  { slug: "goodshort",  label: "GoodShort" },
+  { slug: "netshort",   label: "NetShort" },
+  { slug: "shotshort",  label: "ShotShort" },
+  { slug: "reelshort",  label: "ReelShort" },
+  { slug: "dramabox",   label: "DramaBox" },
+  { slug: "shortmax",   label: "ShortMax" },
+  { slug: "dramanow",   label: "DramaNow" },
+  { slug: "dramawave",  label: "DramaWave" },
+  { slug: "fundrama",   label: "Fundrama" },
+  { slug: "meloshort",  label: "MeloShort" },
+  { slug: "bilitv",     label: "BiliTV" },
+  { slug: "rapidtv",    label: "RapidTV" },
+  { slug: "dotdrama",   label: "DotDrama" },
+  { slug: "flextv",     label: "FlexTV" },
+  { slug: "dramanova",  label: "DramaNova" },
+  { slug: "vigloo",     label: "Vigloo" },
+  { slug: "sodareels",  label: "SodaReels" },
+  { slug: "dramabite",  label: "DramaBite" },
+];
 
 const DAILY_LIMIT = 86400;
 const MINUTE_LIMIT = 60;
@@ -91,6 +114,46 @@ export function Admin() {
       })
       .catch(() => {});
   }, [session?.authenticated]);
+
+  // Blocked providers state
+  const [blockedProviders, setBlockedProviders] = useState<string[]>([]);
+  const [blockingSaving, setBlockingSaving] = useState(false);
+
+  useEffect(() => {
+    if (!session?.authenticated) return;
+    fetch("/api/admin/blocked-providers", { credentials: "include" })
+      .then(r => r.json())
+      .then(d => setBlockedProviders(d.blocked ?? []))
+      .catch(() => {});
+  }, [session?.authenticated]);
+
+  const toggleProvider = (slug: string) => {
+    setBlockedProviders(prev =>
+      prev.includes(slug) ? prev.filter(p => p !== slug) : [...prev, slug]
+    );
+  };
+
+  const handleSaveBlocked = async () => {
+    setBlockingSaving(true);
+    try {
+      const res = await fetch("/api/admin/blocked-providers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ blocked: blockedProviders }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast({ title: "Provider tersimpan", description: `${blockedProviders.length} provider diblokir.` });
+      } else {
+        toast({ title: "Gagal menyimpan", description: data.message, variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Network error", variant: "destructive" });
+    } finally {
+      setBlockingSaving(false);
+    }
+  };
 
   const handleSaveAffiliate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -522,6 +585,72 @@ export function Admin() {
               </Button>
             </div>
           </form>
+        </div>
+
+        {/* Blocked Providers */}
+        <div className="mt-8 p-8 rounded-3xl bg-card border border-white/5 shadow-xl">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center">
+              <EyeOff className="w-5 h-5 text-red-400" />
+            </div>
+            <div>
+              <h2 className="font-bold text-lg">Provider yang Diblokir</h2>
+              <p className="text-xs text-white/50">Drama dari provider yang diblokir tidak akan muncul di website.</p>
+            </div>
+          </div>
+
+          {blockedProviders.length > 0 && (
+            <div className="mb-4 mt-3 px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-300">
+              {blockedProviders.length} provider diblokir: <span className="font-mono">{blockedProviders.join(", ")}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-5">
+            {ALL_PROVIDERS.map(({ slug, label }) => {
+              const isBlocked = blockedProviders.includes(slug);
+              return (
+                <button
+                  key={slug}
+                  type="button"
+                  onClick={() => toggleProvider(slug)}
+                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+                    isBlocked
+                      ? "bg-red-500/15 border-red-500/40 text-red-300"
+                      : "bg-white/5 border-white/10 text-white/70 hover:bg-white/10"
+                  }`}
+                >
+                  <div className={`w-4 h-4 rounded flex items-center justify-center border flex-shrink-0 transition-colors ${
+                    isBlocked ? "bg-red-500 border-red-500" : "border-white/30"
+                  }`}>
+                    {isBlocked && (
+                      <svg viewBox="0 0 12 12" className="w-3 h-3 fill-white">
+                        <path d="M10 3L5 9 2 6" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+                      </svg>
+                    )}
+                  </div>
+                  <span>{label}</span>
+                  {isBlocked && <EyeOff className="w-3 h-3 ml-auto opacity-60" />}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between mt-5">
+            <button
+              type="button"
+              onClick={() => setBlockedProviders([])}
+              className="text-xs text-white/40 hover:text-white/70 transition-colors"
+            >
+              Reset semua
+            </button>
+            <Button
+              onClick={handleSaveBlocked}
+              disabled={blockingSaving}
+              isLoading={blockingSaving}
+            >
+              <Save className="w-4 h-4 mr-2" /> Simpan
+            </Button>
+          </div>
         </div>
 
         {/* Rotation info */}
