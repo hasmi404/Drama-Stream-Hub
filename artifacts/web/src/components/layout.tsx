@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Search, Menu, X, Play, Settings } from "lucide-react";
+import { Search, Menu, X, Play } from "lucide-react";
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -15,7 +15,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Close mobile menu on route change
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location]);
@@ -27,7 +26,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col relative">
-      <header 
+      <header
         className={cn(
           "fixed top-0 w-full z-50 transition-all duration-300 border-b border-transparent",
           isScrolled ? "bg-background/80 backdrop-blur-md border-white/5 shadow-lg" : "bg-gradient-to-b from-black/80 to-transparent"
@@ -48,8 +47,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
             {/* Desktop Nav */}
             <nav className="hidden md:flex items-center gap-8">
               {navLinks.map((link) => (
-                <Link 
-                  key={link.href} 
+                <Link
+                  key={link.href}
                   href={link.href}
                   className={cn(
                     "text-sm font-medium transition-colors hover:text-primary",
@@ -63,22 +62,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
             {/* Actions */}
             <div className="flex items-center gap-4">
-              <Link 
+              <Link
                 href="/search"
                 className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors text-white/80 hover:text-white"
               >
                 <Search className="w-5 h-5" />
               </Link>
-              
-              <Link 
-                href="/admin"
-                className="hidden md:flex w-10 h-10 rounded-full items-center justify-center hover:bg-white/10 transition-colors text-white/40 hover:text-white"
-                title="Admin Panel"
-              >
-                <Settings className="w-5 h-5" />
-              </Link>
 
-              <button 
+              <button
                 className="md:hidden w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 text-white"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               >
@@ -92,7 +83,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Mobile Menu */}
       <AnimatePresence>
         {mobileMenuOpen && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
@@ -100,8 +91,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
           >
             <div className="flex flex-col p-6 gap-6">
               {navLinks.map((link) => (
-                <Link 
-                  key={link.href} 
+                <Link
+                  key={link.href}
                   href={link.href}
                   className={cn(
                     "text-2xl font-display font-bold",
@@ -111,14 +102,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   {link.label}
                 </Link>
               ))}
-              <div className="h-px w-full bg-white/10 my-2" />
-              <Link 
-                href="/admin"
-                className="text-lg font-medium text-white/60 flex items-center gap-3"
-              >
-                <Settings className="w-5 h-5" />
-                Admin Panel
-              </Link>
             </div>
           </motion.div>
         )}
