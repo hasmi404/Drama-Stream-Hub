@@ -43,7 +43,7 @@ export function Watch() {
   const episodes = data?.data?.episodes || [];
   const currentEp = episodes.find(e => e.episode_index === epNumber);
 
-  const qualities = currentEp?.qualities || {};
+  const qualities = currentEp?.qualities ?? {};
   const qualityOptions = Object.keys(qualities);
   const [selectedQuality, setSelectedQuality] = useState<string>("");
 
@@ -58,7 +58,10 @@ export function Watch() {
     }
   }, [epNumber, qualityOptions.join(",")]);
 
-  const videoUrl = selectedQuality ? qualities[selectedQuality] : undefined;
+  // Use selected quality URL, or fall back to the raw video_url if qualities is null
+  const videoUrl = selectedQuality
+    ? (qualities[selectedQuality] ?? currentEp?.video_url)
+    : currentEp?.video_url;
 
   const { videoRef, isPlaying, error, togglePlay } = usePlayer(videoUrl);
 
@@ -120,8 +123,11 @@ export function Watch() {
             />
 
             {!isPlaying && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/40 cursor-pointer pointer-events-none">
-                <div className="w-20 h-20 rounded-full bg-primary/90 flex items-center justify-center backdrop-blur-sm scale-100 transition-transform">
+              <div
+                className="absolute inset-0 flex items-center justify-center bg-black/40 cursor-pointer"
+                onClick={togglePlay}
+              >
+                <div className="w-20 h-20 rounded-full bg-primary/90 flex items-center justify-center backdrop-blur-sm hover:scale-105 transition-transform">
                   <Play className="w-8 h-8 fill-white ml-2" />
                 </div>
               </div>

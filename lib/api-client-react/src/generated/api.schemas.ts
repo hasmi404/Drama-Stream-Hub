@@ -51,7 +51,10 @@ export interface Episode {
   /** Legacy alias — SDrama now uses episode_name */
   title?: string;
   status?: string;
-  qualities?: EpisodeQualities;
+  /** Primary video URL (used when qualities is null) */
+  video_url?: string;
+  /** Nullable — some providers return null here */
+  qualities?: EpisodeQualities | null;
 }
 
 export interface EpisodeListResponse {

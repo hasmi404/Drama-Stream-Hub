@@ -73,11 +73,12 @@ export function usePlayer(url: string | undefined) {
       // Native HLS support (Safari)
       video.src = url;
       video.load();
-      safePlay();
+      video.addEventListener("canplay", safePlay, { once: true });
     } else {
+      // Standard MP4 — wait for canplay before attempting autoplay
       video.src = url;
       video.load();
-      safePlay();
+      video.addEventListener("canplay", safePlay, { once: true });
     }
 
     return () => {
