@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useRoute, Link, useLocation } from "wouter";
 import { useGetDramaDetail, getGetDramaDetailQueryKey } from "@workspace/api-client-react";
 import { usePlayer } from "@/hooks/use-player";
@@ -21,15 +21,16 @@ export function Watch() {
   const qualityOptions = Object.keys(qualities);
   const [selectedQuality, setSelectedQuality] = useState<string>("");
 
-  // Auto-select best quality on load
-  useMemo(() => {
-    if (qualityOptions.length > 0 && !selectedQuality) {
-      // Prefer highest resolution, assuming sorted or just pick first
-      const best = qualityOptions.includes("1080p") ? "1080p" : 
-                   qualityOptions.includes("720p") ? "720p" : qualityOptions[0];
-      setSelectedQuality(best);
+  useEffect(() => {
+    if (qualityOptions.length > 0) {
+      const isValid = selectedQuality && qualityOptions.includes(selectedQuality);
+      if (!isValid) {
+        const best = qualityOptions.includes("1080p") ? "1080p" :
+                     qualityOptions.includes("720p") ? "720p" : qualityOptions[0];
+        setSelectedQuality(best);
+      }
     }
-  }, [qualityOptions, selectedQuality]);
+  }, [epNumber, qualityOptions.join(",")]);
 
   const videoUrl = selectedQuality ? qualities[selectedQuality] : undefined;
   
