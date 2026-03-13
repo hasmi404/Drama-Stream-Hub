@@ -41,7 +41,7 @@ export function Watch() {
   }, [epNumber, dramaId, refetch]);
 
   const episodes = data?.data?.episodes || [];
-  const currentEp = episodes.find(e => e.episode_number === epNumber);
+  const currentEp = episodes.find(e => e.episode_index === epNumber);
 
   const qualities = currentEp?.qualities || {};
   const qualityOptions = Object.keys(qualities);
@@ -62,8 +62,8 @@ export function Watch() {
 
   const { videoRef, isPlaying, error, togglePlay } = usePlayer(videoUrl);
 
-  const prevEp = episodes.find(e => e.episode_number === epNumber - 1);
-  const nextEp = episodes.find(e => e.episode_number === epNumber + 1);
+  const prevEp = episodes.find(e => e.episode_index === epNumber - 1);
+  const nextEp = episodes.find(e => e.episode_index === epNumber + 1);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -162,7 +162,7 @@ export function Watch() {
               <Button
                 variant="outline"
                 disabled={!prevEp}
-                onClick={() => prevEp && navigate(`/watch/${dramaId}/${prevEp.episode_number}`)}
+                onClick={() => prevEp && navigate(`/watch/${dramaId}/${prevEp.episode_index}`)}
                 className="bg-white/5 border-white/10"
               >
                 <SkipBack className="w-4 h-4 mr-2" /> Prev
@@ -170,7 +170,7 @@ export function Watch() {
               <Button
                 variant="primary"
                 disabled={!nextEp}
-                onClick={() => nextEp && navigate(`/watch/${dramaId}/${nextEp.episode_number}`)}
+                onClick={() => nextEp && navigate(`/watch/${dramaId}/${nextEp.episode_index}`)}
               >
                 Next <SkipForward className="w-4 h-4 ml-2" />
               </Button>

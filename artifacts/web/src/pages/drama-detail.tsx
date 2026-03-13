@@ -91,7 +91,7 @@ export function DramaDetail() {
                 </div>
 
                 {episodes && episodes.length > 0 && (
-                  <Link href={`/watch/${drama.id}/${episodes[0].episode_number}`}>
+                  <Link href={`/watch/${drama.id}/${episodes[0].episode_index}`}>
                     <Button size="lg" className="rounded-full px-8 shadow-primary/30">
                       <Play className="w-5 h-5 mr-2 fill-current" />
                       Watch Episode 1
@@ -124,15 +124,15 @@ export function DramaDetail() {
               {episodes?.map((ep) => (
                 <Link 
                   key={ep.id}
-                  href={`/watch/${drama.id}/${ep.episode_number}`}
+                  href={`/watch/${drama.id}/${ep.episode_index}`}
                   className="flex items-center justify-between p-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 transition-all group"
                 >
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 rounded-lg bg-black/40 flex items-center justify-center font-display font-bold text-lg text-white/80 group-hover:text-primary transition-colors">
-                      {ep.episode_number}
+                      {ep.episode_index}
                     </div>
                     <div>
-                      <h4 className="font-medium text-white/90 line-clamp-1">{ep.title || `Episode ${ep.episode_number}`}</h4>
+                      <h4 className="font-medium text-white/90 line-clamp-1">{ep.episode_name || `Episode ${ep.episode_index}`}</h4>
                       <div className="text-xs text-white/40 mt-1 flex gap-2">
                         {ep.qualities && Object.keys(ep.qualities).map(q => (
                           <span key={q} className="bg-white/10 px-1.5 py-0.5 rounded text-[10px] uppercase">{q}</span>

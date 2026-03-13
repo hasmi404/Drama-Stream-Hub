@@ -42,7 +42,13 @@ export type EpisodeQualities = { [key: string]: string };
 export interface Episode {
   id?: number;
   drama_id?: number;
+  /** Actual field returned by SDrama API */
+  episode_index?: number;
+  /** Actual field returned by SDrama API */
+  episode_name?: string;
+  /** Legacy alias — SDrama now uses episode_index */
   episode_number?: number;
+  /** Legacy alias — SDrama now uses episode_name */
   title?: string;
   status?: string;
   qualities?: EpisodeQualities;

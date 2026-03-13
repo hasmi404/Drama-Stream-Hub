@@ -10,7 +10,13 @@ import type { EpisodeQualities } from "./episodeQualities";
 export interface Episode {
   id?: number;
   drama_id?: number;
+  /** Actual field returned by SDrama API */
+  episode_index?: number;
+  /** Actual field returned by SDrama API */
+  episode_name?: string;
+  /** Alias kept for backwards compat */
   episode_number?: number;
+  /** Alias kept for backwards compat */
   title?: string;
   status?: string;
   qualities?: EpisodeQualities;
