@@ -1,22 +1,24 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Drama streaming API with SDrama proxy and admin panel
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: dramas
+    description: Drama browsing and streaming
+  - name: admin
+    description: Admin panel operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +26,328 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /sdrama/dramas:
+    get:
+      operationId: listDramas
+      tags: [dramas]
+      summary: List dramas with pagination and filters
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 12
+        - name: provider
+          in: query
+          schema:
+            type: string
+        - name: providers
+          in: query
+          schema:
+            type: string
+        - name: exclude
+          in: query
+          schema:
+            type: string
+        - name: tag
+          in: query
+          schema:
+            type: string
+        - name: language
+          in: query
+          schema:
+            type: string
+        - name: sort_by
+          in: query
+          schema:
+            type: string
+        - name: sort_order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+      responses:
+        "200":
+          description: List of dramas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DramaListResponse"
+  /sdrama/dramas/popular:
+    get:
+      operationId: getPopularDramas
+      tags: [dramas]
+      summary: Get popular dramas
+      parameters:
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 12
+        - name: provider
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Popular dramas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DramaListResponse"
+  /sdrama/dramas/trending:
+    get:
+      operationId: getTrendingDramas
+      tags: [dramas]
+      summary: Get trending dramas
+      parameters:
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 12
+        - name: provider
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Trending dramas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DramaListResponse"
+  /sdrama/dramas/alphabet:
+    get:
+      operationId: getDramasAlphabet
+      tags: [dramas]
+      summary: Browse dramas A-Z
+      parameters:
+        - name: letter
+          in: query
+          schema:
+            type: string
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        "200":
+          description: Alphabet browse results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlphabetResponse"
+  /sdrama/dramas/{id}:
+    get:
+      operationId: getDramaDetail
+      tags: [dramas]
+      summary: Get drama detail with episodes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Drama detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DramaDetailResponse"
+  /sdrama/dramas/{id}/episodes:
+    get:
+      operationId: getDramaEpisodes
+      tags: [dramas]
+      summary: Get paginated episodes for a drama
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Episodes list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EpisodeListResponse"
+  /sdrama/search:
+    get:
+      operationId: searchDramas
+      tags: [dramas]
+      summary: Search dramas
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: provider
+          in: query
+          schema:
+            type: string
+        - name: language
+          in: query
+          schema:
+            type: string
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 12
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DramaListResponse"
+  /sdrama/providers:
+    get:
+      operationId: getProviders
+      tags: [dramas]
+      summary: Get available providers
+      responses:
+        "200":
+          description: List of providers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProvidersResponse"
+  /sdrama/tags:
+    get:
+      operationId: getTags
+      tags: [dramas]
+      summary: Get available tags/genres
+      parameters:
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: List of tags
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TagsResponse"
+  /admin/login:
+    post:
+      operationId: adminLogin
+      tags: [admin]
+      summary: Admin login with password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+              required:
+                - password
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLoginResponse"
+        "401":
+          description: Invalid password
+  /admin/logout:
+    post:
+      operationId: adminLogout
+      tags: [admin]
+      summary: Admin logout
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+  /admin/session:
+    get:
+      operationId: checkAdminSession
+      tags: [admin]
+      summary: Check if admin is logged in
+      responses:
+        "200":
+          description: Session status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSessionResponse"
+  /admin/settings:
+    get:
+      operationId: getAdminSettings
+      tags: [admin]
+      summary: Get admin settings (API key status)
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSettingsResponse"
+    put:
+      operationId: updateAdminSettings
+      tags: [admin]
+      summary: Update admin settings (API key)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                apiKey:
+                  type: string
+              required:
+                - apiKey
+      responses:
+        "200":
+          description: Settings updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +357,186 @@ components:
           type: string
       required:
         - status
-
+    Drama:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        cover_url:
+          type: string
+        banner_url:
+          type: string
+        provider_name:
+          type: string
+        provider_slug:
+          type: string
+        language:
+          type: string
+        total_episodes:
+          type: integer
+        status:
+          type: string
+        created_at:
+          type: string
+        updated_at:
+          type: string
+    DramaMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total_pages:
+          type: integer
+    DramaListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Drama"
+        meta:
+          $ref: "#/components/schemas/DramaMeta"
+    Episode:
+      type: object
+      properties:
+        id:
+          type: integer
+        drama_id:
+          type: integer
+        episode_number:
+          type: integer
+        title:
+          type: string
+        status:
+          type: string
+        qualities:
+          type: object
+          additionalProperties:
+            type: string
+    EpisodeListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Episode"
+        meta:
+          $ref: "#/components/schemas/DramaMeta"
+    Tag:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+    DramaDetailData:
+      type: object
+      properties:
+        drama:
+          $ref: "#/components/schemas/Drama"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+        episodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Episode"
+    DramaDetailResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/DramaDetailData"
+    AlphabetLetter:
+      type: object
+      properties:
+        letter:
+          type: string
+        count:
+          type: integer
+    AlphabetResponse:
+      type: object
+      properties:
+        data:
+          oneOf:
+            - type: array
+              items:
+                $ref: "#/components/schemas/AlphabetLetter"
+            - type: array
+              items:
+                $ref: "#/components/schemas/Drama"
+        meta:
+          $ref: "#/components/schemas/DramaMeta"
+    Provider:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        total_dramas:
+          type: integer
+    ProvidersResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Provider"
+    TagsResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+        meta:
+          $ref: "#/components/schemas/DramaMeta"
+    AdminLoginResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+        - message
+    AdminSessionResponse:
+      type: object
+      properties:
+        authenticated:
+          type: boolean
+      required:
+        - authenticated
+    AdminSettingsResponse:
+      type: object
+      properties:
+        hasApiKey:
+          type: boolean
+        apiKeyPreview:
+          type: string
+      required:
+        - hasApiKey
+    MessageResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+        - message

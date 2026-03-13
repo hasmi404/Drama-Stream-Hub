@@ -1,0 +1,18 @@
+packages:
+  "framer-motion": "For smooth page transitions and micro-interactions"
+  "hls.js": "Required for playing HTTP Live Streaming (.m3u8) video URLs from SDrama"
+  "lucide-react": "Beautiful icons"
+  "clsx": "Utility for constructing className strings"
+  "tailwind-merge": "Utility for merging tailwind classes without conflicts"
+
+images:
+  - path: "artifacts/web/public/images/hero-bg.png"
+    description: "Cinematic dark moody abstract background with deep crimson red and black gradients, subtle glowing light leaks, suitable for a streaming platform hero section"
+    aspect_ratio: "16:9"
+  - path: "artifacts/web/public/images/logo.png"
+    description: "Minimalist modern streaming platform logo, letter D with a play button shape, vibrant crimson and white on transparent background"
+    aspect_ratio: "1:1"
+
+notes:
+  - Using generated API hooks from @workspace/api-client-react
+  - Video playback relies on external CDN URLs so bandwidth is offloaded
