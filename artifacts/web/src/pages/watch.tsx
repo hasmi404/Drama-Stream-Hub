@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRoute, Link, useLocation } from "wouter";
 import { useGetDramaDetail, getGetDramaDetailQueryKey } from "@workspace/api-client-react";
 import { usePlayer } from "@/hooks/use-player";
 import { Button } from "@/components/ui-elements";
-import { ArrowLeft, SkipBack, SkipForward, Play, Pause, Maximize, AlertCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { ArrowLeft, SkipBack, SkipForward, Play, AlertCircle } from "lucide-react";
+
+const EPISODE_STALE_MS = 45 * 60 * 1000; // 45 min — re-fetch before 1 hr signed URL expiry
 
 export function Watch() {
   const [, params] = useRoute("/watch/:id/:ep");
@@ -12,11 +13,36 @@ export function Watch() {
   const epNumber = params?.ep ? parseInt(params.ep, 10) : 0;
 
   const [, navigate] = useLocation();
-  const { data, isLoading } = useGetDramaDetail(dramaId, { query: { enabled: !!dramaId, queryKey: getGetDramaDetailQueryKey(dramaId) } });
-  
+  const { data, isLoading, refetch } = useGetDramaDetail(dramaId, {
+    query: {
+      enabled: !!dramaId,
+      queryKey: getGetDramaDetailQueryKey(dramaId),
+      staleTime: EPISODE_STALE_MS,
+      gcTime: EPISODE_STALE_MS + 5 * 60 * 1000,
+      refetchOnWindowFocus: true, // Re-fetch if user tabs back after long absence
+    },
+  });
+
+  // Track how long the episode data has been loaded; re-fetch before URL expiry
+  const loadedAtRef = useRef<number>(Date.now());
+  useEffect(() => {
+    if (data) {
+      loadedAtRef.current = Date.now();
+    }
+  }, [data]);
+
+  // Re-fetch if data is older than 45 min when user switches episode
+  useEffect(() => {
+    if (!dramaId) return;
+    const age = Date.now() - loadedAtRef.current;
+    if (age > EPISODE_STALE_MS) {
+      refetch();
+    }
+  }, [epNumber, dramaId, refetch]);
+
   const episodes = data?.data?.episodes || [];
   const currentEp = episodes.find(e => e.episode_number === epNumber);
-  
+
   const qualities = currentEp?.qualities || {};
   const qualityOptions = Object.keys(qualities);
   const [selectedQuality, setSelectedQuality] = useState<string>("");
@@ -33,7 +59,7 @@ export function Watch() {
   }, [epNumber, qualityOptions.join(",")]);
 
   const videoUrl = selectedQuality ? qualities[selectedQuality] : undefined;
-  
+
   const { videoRef, isPlaying, error, togglePlay } = usePlayer(videoUrl);
 
   const prevEp = episodes.find(e => e.episode_number === epNumber - 1);
@@ -46,6 +72,7 @@ export function Watch() {
       document.exitFullscreen();
     }
   };
+  void toggleFullscreen;
 
   if (isLoading) {
     return <div className="w-full h-screen bg-black flex items-center justify-center text-white/50">Loading player...</div>;
@@ -76,7 +103,7 @@ export function Watch() {
 
       {/* Main Player Area */}
       <div className="flex-1 flex items-center justify-center bg-black relative group">
-        
+
         {error ? (
           <div className="text-center">
             <AlertCircle className="w-12 h-12 text-destructive mx-auto mb-4" />
@@ -84,19 +111,16 @@ export function Watch() {
           </div>
         ) : (
           <div className="w-full max-w-6xl aspect-video relative bg-black shadow-2xl">
-            <video 
+            <video
               ref={videoRef}
               className="w-full h-full object-contain"
               onClick={togglePlay}
               playsInline
-              controls={true} // Using native controls for simplicity, hiding custom ones below
+              controls={true}
             />
-            
-            {/* Custom Overlay (Optional, using native controls is more robust for HLS, but here is a simple custom overlay play button) */}
+
             {!isPlaying && (
-              <div 
-                className="absolute inset-0 flex items-center justify-center bg-black/40 cursor-pointer pointer-events-none"
-              >
+              <div className="absolute inset-0 flex items-center justify-center bg-black/40 cursor-pointer pointer-events-none">
                 <div className="w-20 h-20 rounded-full bg-primary/90 flex items-center justify-center backdrop-blur-sm scale-100 transition-transform">
                   <Play className="w-8 h-8 fill-white ml-2" />
                 </div>
@@ -109,7 +133,7 @@ export function Watch() {
       {/* Bottom Controls / Info Bar */}
       <div className="bg-zinc-950 border-t border-white/10 p-6 z-10">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-          
+
           <div className="flex-1">
             <h1 className="text-2xl font-display font-bold mb-1">
               {currentEp.title || `Episode ${epNumber}`}
@@ -135,16 +159,16 @@ export function Watch() {
 
             {/* Navigation */}
             <div className="flex items-center gap-3">
-              <Button 
-                variant="outline" 
+              <Button
+                variant="outline"
                 disabled={!prevEp}
                 onClick={() => prevEp && navigate(`/watch/${dramaId}/${prevEp.episode_number}`)}
                 className="bg-white/5 border-white/10"
               >
                 <SkipBack className="w-4 h-4 mr-2" /> Prev
               </Button>
-              <Button 
-                variant="primary" 
+              <Button
+                variant="primary"
                 disabled={!nextEp}
                 onClick={() => nextEp && navigate(`/watch/${dramaId}/${nextEp.episode_number}`)}
               >

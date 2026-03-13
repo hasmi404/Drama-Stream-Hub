@@ -1,31 +1,62 @@
 import { Link } from "wouter";
-import { Play, ArrowRight, Sparkles, TrendingUp, Flame } from "lucide-react";
+import { Play, ArrowRight, Sparkles, TrendingUp, Flame, Tv2 } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { DramaCard, DramaCardSkeleton } from "@/components/drama-card";
-import { useGetTrendingDramas, useGetPopularDramas, useListDramas } from "@workspace/api-client-react";
+import { useGetTrendingDramas, useListDramas, useGetProviders } from "@workspace/api-client-react";
 import { Button } from "@/components/ui-elements";
 import { motion } from "framer-motion";
 
+// Providers that are NOT short dramas (movies, anime, series)
+const NON_DRAMA_PROVIDERS = new Set(["moviebox-movies", "moviebox-series", "iqiyi"]);
+
+function ProviderCard({ name, slug, dramaCount }: { name: string; slug: string; dramaCount?: number }) {
+  return (
+    <Link href={`/browse?provider=${slug}`}>
+      <div className="glass-panel rounded-2xl px-5 py-4 hover:border-primary/30 hover:bg-primary/5 transition-all duration-200 cursor-pointer group flex items-center justify-between gap-3">
+        <div>
+          <p className="font-display font-bold text-white group-hover:text-primary transition-colors">{name}</p>
+          {dramaCount !== undefined && (
+            <p className="text-xs text-white/40 mt-0.5">{dramaCount.toLocaleString()} dramas</p>
+          )}
+        </div>
+        <ArrowRight className="w-4 h-4 text-white/20 group-hover:text-primary group-hover:translate-x-1 transition-all" />
+      </div>
+    </Link>
+  );
+}
+
 export function Home() {
   const { data: trendingData, isLoading: isLoadingTrending } = useGetTrendingDramas({ per_page: 6 });
-  const { data: popularData, isLoading: isLoadingPopular } = useGetPopularDramas({ per_page: 6 });
-  const { data: latestData, isLoading: isLoadingLatest } = useListDramas({ per_page: 6, sort_by: "created_at", sort_order: "desc" });
 
-  const heroDrama = trendingData?.data?.[0] || popularData?.data?.[0];
+  // Most chapters = most content = most "popular" — excludes movies/anime providers
+  const { data: popularData, isLoading: isLoadingPopular } = useListDramas({
+    per_page: 6,
+    sort_by: "chapter_count",
+    sort_order: "desc",
+    exclude: "moviebox-movies,moviebox-series,iqiyi",
+  });
+
+  const { data: providersData, isLoading: isLoadingProviders } = useGetProviders();
+
+  const dramaProviders = (providersData?.data || []).filter(
+    (p): p is typeof p & { slug: string; name: string } =>
+      !!p.slug && !!p.name && !NON_DRAMA_PROVIDERS.has(p.slug)
+  );
+
+  const heroDrama = trendingData?.data?.[0];
 
   return (
     <Layout>
       {/* Hero Section */}
       <section className="relative w-full h-[85vh] min-h-[600px] flex items-center justify-center overflow-hidden">
-        {/* Background */}
         <div className="absolute inset-0 z-0">
-          <img 
+          <img
             src={`${import.meta.env.BASE_URL}images/hero-bg.png`}
-            alt="Cinematic Background" 
+            alt="Cinematic Background"
             className="w-full h-full object-cover opacity-40"
           />
           {heroDrama?.banner_url && (
-            <motion.img 
+            <motion.img
               initial={{ opacity: 0 }}
               animate={{ opacity: 0.6 }}
               transition={{ duration: 1 }}
@@ -38,11 +69,10 @@ export function Home() {
           <div className="absolute inset-0 bg-gradient-to-r from-background via-background/40 to-transparent" />
         </div>
 
-        {/* Hero Content */}
         <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-20">
           <div className="max-w-2xl">
             {heroDrama ? (
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.2 }}
@@ -86,9 +116,9 @@ export function Home() {
         </div>
       </section>
 
-      {/* Lists */}
+      {/* Content Sections */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 space-y-24">
-        
+
         {/* Trending Section */}
         <section>
           <div className="flex items-center justify-between mb-8">
@@ -102,16 +132,16 @@ export function Home() {
               View All <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </Link>
           </div>
-          
+
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-6">
-            {isLoadingTrending 
+            {isLoadingTrending
               ? Array(6).fill(0).map((_, i) => <DramaCardSkeleton key={i} />)
               : trendingData?.data?.map(drama => <DramaCard key={drama.id} drama={drama} />)
             }
           </div>
         </section>
 
-        {/* Popular Section */}
+        {/* Most Popular (by episode count) */}
         <section>
           <div className="flex items-center justify-between mb-8">
             <div className="flex items-center gap-3">
@@ -120,33 +150,46 @@ export function Home() {
               </div>
               <h2 className="text-3xl font-display font-bold">Most Popular</h2>
             </div>
+            <Link href="/browse?sort=popular" className="text-sm font-medium text-white/50 hover:text-primary flex items-center gap-1 group">
+              View All <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </Link>
           </div>
-          
+
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-6">
-            {isLoadingPopular 
+            {isLoadingPopular
               ? Array(6).fill(0).map((_, i) => <DramaCardSkeleton key={i} />)
               : popularData?.data?.map(drama => <DramaCard key={drama.id} drama={drama} />)
             }
           </div>
         </section>
 
-        {/* Latest Section */}
+        {/* Browse by Provider */}
         <section>
           <div className="flex items-center justify-between mb-8">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center">
-                <Sparkles className="w-5 h-5 text-blue-500" />
+                <Tv2 className="w-5 h-5 text-blue-500" />
               </div>
-              <h2 className="text-3xl font-display font-bold">Newly Added</h2>
+              <h2 className="text-3xl font-display font-bold">Browse by Provider</h2>
             </div>
+            <Link href="/browse" className="text-sm font-medium text-white/50 hover:text-primary flex items-center gap-1 group">
+              All Dramas <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </Link>
           </div>
-          
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-6">
-            {isLoadingLatest 
-              ? Array(6).fill(0).map((_, i) => <DramaCardSkeleton key={i} />)
-              : latestData?.data?.map(drama => <DramaCard key={drama.id} drama={drama} />)
-            }
-          </div>
+
+          {isLoadingProviders ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {Array(12).fill(0).map((_, i) => (
+                <div key={i} className="h-16 rounded-2xl bg-white/5 animate-pulse" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {dramaProviders.map(p => (
+                <ProviderCard key={p.slug} name={p.name} slug={p.slug} />
+              ))}
+            </div>
+          )}
         </section>
 
       </div>
